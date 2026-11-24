@@ -262,46 +262,81 @@ check-anticheat:
         pass "Signed kernel modules" "All ${MODULES} loaded modules are signed"
     fi
 
-    # 5. IOMMU enabled, with passthrough disabled (not required on handhelds)
-    PASSTHROUGH=""
+    # 5. IOMMU enabled, with passthrough disabled (not required on handhelds).
+    # EAC wants both kargs on the command line, on AMD too, not just a kernel default
+    PASSTHROUGH=()
     for arg in iommu=pt iommu=off iommu.passthrough=1 amd_iommu=pt amd_iommu=off intel_iommu=off; do
-        has_karg "$arg" && PASSTHROUGH="$arg"
+        has_karg "$arg" && PASSTHROUGH+=("$arg")
     done
-    if [[ -z $PASSTHROUGH ]] && ! has_karg iommu.passthrough=0 &&
+    IOMMU_FIX=()
+    for arg in "${PASSTHROUGH[@]}"; do
+        IOMMU_FIX+=("--delete=${arg}")
+    done
+    for arg in iommu.passthrough=0 intel_iommu=on; do
+        has_karg "$arg" || IOMMU_FIX+=("--append-if-missing=${arg}")
+    done
+    IOMMU_RUN="run 'rpm-ostree kargs ${IOMMU_FIX[*]}'"
+    DEFAULT_PASSTHROUGH=0
+    if ! has_karg iommu.passthrough=0 &&
         grep -q '^CONFIG_IOMMU_DEFAULT_PASSTHROUGH=y' "/usr/lib/modules/$(uname -r)/config" 2>/dev/null; then
-        PASSTHROUGH=default
+        DEFAULT_PASSTHROUGH=1
     fi
-    if compgen -G '/sys/class/iommu/*' >/dev/null && [[ -z $PASSTHROUGH ]]; then
+    if ! compgen -G '/sys/class/iommu/*' >/dev/null; then
+        if (( HANDHELD )); then
+            pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
+        elif grep -q GenuineIntel /proc/cpuinfo; then
+            fail "IOMMU enabled, passthrough disabled" "Enable VT-d in your BIOS${IOMMU_FIX[*]:+, then ${IOMMU_RUN}}"
+        else
+            fail "IOMMU enabled, passthrough disabled" "Enable IOMMU (AMD-Vi) in your BIOS${IOMMU_FIX[*]:+, then ${IOMMU_RUN}}"
+        fi
+    elif (( ! ${#IOMMU_FIX[@]} )); then
         pass "IOMMU enabled, passthrough disabled"
     elif (( HANDHELD )); then
-        pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
-    elif [[ $PASSTHROUGH == default ]]; then
-        fail "IOMMU enabled, passthrough disabled" "Passthrough is on by default in this kernel. Run 'rpm-ostree kargs --append-if-missing=iommu.passthrough=0'"
-    elif [[ -n $PASSTHROUGH ]]; then
-        fail "IOMMU enabled, passthrough disabled" "Passthrough is on (${PASSTHROUGH}). Remove it with 'rpm-ostree kargs --delete=${PASSTHROUGH}'"
-    elif grep -q GenuineIntel /proc/cpuinfo; then
-        fail "IOMMU enabled, passthrough disabled" "Enable VT-d in your BIOS, then run 'rpm-ostree kargs --append-if-missing=intel_iommu=on'"
+        # The IOMMU kargs aren't needed on handhelds, so only mention it when passthrough is on
+        if (( ${#PASSTHROUGH[@]} || DEFAULT_PASSTHROUGH )); then
+            pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
+        else
+            pass "IOMMU enabled, passthrough disabled"
+        fi
+    elif (( ${#PASSTHROUGH[@]} )); then
+        fail "IOMMU enabled, passthrough disabled" "Passthrough is on (${PASSTHROUGH[*]}). To turn it off, ${IOMMU_RUN}"
+    elif (( DEFAULT_PASSTHROUGH )); then
+        fail "IOMMU enabled, passthrough disabled" "Passthrough is on by default in this kernel. To turn it off, ${IOMMU_RUN}"
     else
-        fail "IOMMU enabled, passthrough disabled" "Enable IOMMU (AMD-Vi) in your BIOS"
+        fail "IOMMU enabled, passthrough disabled" "EAC needs iommu.passthrough=0 and intel_iommu=on on the kernel command line. To add them, ${IOMMU_RUN}"
     fi
 
-    # 6. Kernel lockdown in integrity mode (confidentiality mode is a superset)
+    # 6. Kernel lockdown in exactly integrity mode, requested on the command line
     LOCKDOWN=$(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null)
-    if [[ $LOCKDOWN == integrity || $LOCKDOWN == confidentiality ]]; then
-        pass "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN}'"
+    LOCKDOWN_FIX="--append-if-missing=lockdown=integrity"
+    has_karg lockdown=confidentiality && LOCKDOWN_FIX="--delete=lockdown=confidentiality ${LOCKDOWN_FIX}"
+    # Handhelds adjust TDP on the fly, so never hand them a lockdown command
+    LOCKDOWN_RUN=" Run 'rpm-ostree kargs ${LOCKDOWN_FIX}'"
+    (( HANDHELD )) && LOCKDOWN_RUN=""
+    if [[ $LOCKDOWN == integrity ]] && has_karg lockdown=integrity; then
+        pass "Kernel lockdown integrity mode" "Lockdown mode is 'integrity'"
+    elif [[ $LOCKDOWN == integrity ]]; then
+        fail "Kernel lockdown integrity mode" "Lockdown mode is 'integrity', but EAC needs it set on the kernel command line.${LOCKDOWN_RUN}"
+    elif [[ $LOCKDOWN == confidentiality ]]; then
+        fail "Kernel lockdown integrity mode" "Lockdown mode is 'confidentiality', but EAC needs exactly 'integrity'.${LOCKDOWN_RUN}"
     elif (( HANDHELD )); then
         fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'."
         printf '       %s\n' "${bold}Note:${normal} Handheld users should hold off on enabling kernel lockdown for now. We're working on a solution."
     else
-        fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'. Run 'rpm-ostree kargs --append-if-missing=lockdown=integrity'"
+        fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'.${LOCKDOWN_RUN}"
     fi
 
-    # 7. Kexec disabled (no sysctl means the kernel was built without kexec)
-    KEXEC=$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null || echo 1)
-    if [[ $KEXEC == 1 ]]; then
+    # 7. Kexec disabled, requested on the command line. EAC fails if the kernel has no kexec sysctl
+    KEXEC_FIX="Run 'rpm-ostree kargs --append-if-missing=sysctl.kernel.kexec_load_disabled=1'"
+    KEXEC=$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)
+    if [[ -z $KEXEC ]]; then
+        fail "Kexec disabled" "This kernel has no kexec_load_disabled sysctl, which EAC needs to read"
+    elif [[ $KEXEC == 1 ]] && has_karg sysctl.kernel.kexec_load_disabled=1; then
         pass "Kexec disabled"
+    elif [[ $KEXEC == 1 ]]; then
+        fail "Kexec disabled" "Kexec is disabled, but EAC needs it disabled on the kernel command line. ${KEXEC_FIX}"
     else
-        fail "Kexec disabled" "Run 'rpm-ostree kargs --append-if-missing=sysctl.kernel.kexec_load_disabled=1'"
+        fail "Kexec disabled" "$KEXEC_FIX"
     fi
 
     # 8. BPF LSM active
