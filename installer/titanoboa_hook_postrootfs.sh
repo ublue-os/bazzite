@@ -106,7 +106,7 @@ run0 --user=liveuser yad \
     < /tmp/anaconda.log
 %end
 
-bootc --source-imgref=containers-storage:$image_ref:$image_tag --target-imgref=$image_ref:$image_tag
+bootc --source-imgref=containers-storage:$imageref:$imagetag --target-imgref=$imageref:$imagetag
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
