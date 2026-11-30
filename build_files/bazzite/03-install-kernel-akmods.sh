@@ -29,8 +29,6 @@ declare -a KERNEL_PACKAGES=(
     "kernel-modules"
     "kernel-modules-core"
     "kernel-modules-extra"
-    "kernel-tools-libs"
-    "kernel-tools"
 )
 
 for pkg in "${KERNEL_PACKAGES[@]}"; do
