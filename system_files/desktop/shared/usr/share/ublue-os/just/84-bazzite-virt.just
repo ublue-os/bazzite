@@ -30,6 +30,16 @@ setup-virtualization ACTION="":
       )
     fi
     if [[ "${OPTION,,}" =~ (^enable[[:space:]]virtualization|virt-on) ]]; then
+    # Check if the user uses bazzite-dx. If they don't, point them to do so.
+        IMAGE_INFO="/usr/share/ublue-os/image-info.json"
+        IMAGE_NAME=$(jq -r '."image-name" // empty' "$IMAGE_INFO" 2>/dev/null)
+
+        if [[ "$IMAGE_NAME" != bazzite-dx* ]]; then
+          echo "${red}${b}Virtualization setup is only available on Bazzite DX.${n}"
+          echo "Please switch to Bazzite DX in order to use this functionality."
+          exit 1
+        fi
+
         if [ "$(systemctl is-enabled libvirtd.service)" == "disabled" ]; then
           echo "${b}libvirtd${n} service is ${red}disabled${n}!"
           echo "${green}enabling${n} and starting libvirtd"
