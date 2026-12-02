@@ -42,8 +42,10 @@ check-anticheat ACTION="":
     SYS_VENDOR=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)
     CHASSIS=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)
     HANDHELD=0
-    # SMBIOS chassis types 30-32 are tablet, convertible and detachable, which is how handhelds report
-    [[ $SYS_VENDOR == Valve || $CHASSIS =~ ^3[012]$ ]] && HANDHELD=1
+    # Bazzite's list of handhelds, plus SMBIOS chassis types 30-32 (tablet, convertible and detachable) for ones it doesn't know yet
+    if /usr/libexec/hwsupport/handheld-hardware &>/dev/null || [[ $SYS_VENDOR == Valve || $CHASSIS =~ ^3[012]$ ]]; then
+        HANDHELD=1
+    fi
 
     SB_STATE=$(mokutil --sb-state 2>&1)
     SECURE_BOOT=0
@@ -70,7 +72,9 @@ check-anticheat ACTION="":
         exit 1
     fi
     EAC_KARGS=(lockdown=integrity iommu.passthrough=0 intel_iommu=on sysctl.kernel.kexec_load_disabled=1)
-    CONFLICTING_KARGS=(iommu=pt iommu=off iommu.passthrough=1 amd_iommu=pt amd_iommu=off intel_iommu=off lockdown=confidentiality)
+    CONFLICTING_KARGS=(iommu=pt iommu.passthrough=1 amd_iommu=pt lockdown=confidentiality)
+    # These are usually there because the hardware has trouble with the IOMMU on, so --set-kargs never removes them
+    IOMMU_OFF_KARGS=(iommu=off amd_iommu=off intel_iommu=off)
     NEXT=()
     next_has() {
         local arg
@@ -99,11 +103,14 @@ check-anticheat ACTION="":
     }
 
     # What --set-kargs or --unset-kargs ($1) would change, in KARGS_FIX. They change the next boot's kernel
-    # arguments, so this works from what rpm-ostree has for it, and fails if rpm-ostree can't say
+    # arguments, so this works from what rpm-ostree has for it, and fails if rpm-ostree can't say.
+    # Also sets IOMMU_OFF (kargs that stop --set-kargs) and KARGS_KEPT (kargs --unset-kargs leaves for VFIO)
     plan_kargs() {
-        local next_kargs arg lsms next_set now_set
+        local next_kargs arg lsms last_lsm next_set now_set vfio=0
         local lsm_args=() next_lsm=()
         KARGS_FIX=()
+        KARGS_KEPT=()
+        IOMMU_OFF=()
         REBOOT_PENDING=0
         next_kargs=$(rpm-ostree kargs 2>/dev/null) || return 1
         read -ra NEXT <<<"$next_kargs"
@@ -112,9 +119,10 @@ check-anticheat ACTION="":
         done
         for arg in "${NEXT[@]}"; do
             [[ $arg == lsm=* ]] && next_lsm+=("$arg")
+            [[ $arg == rd.driver.pre=vfio-pci || $arg == vfio_pci.ids=* ]] && vfio=1
         done
         # A change to these that this boot doesn't have yet means a reboot is still pending
-        for arg in "${EAC_KARGS[@]}" "${CONFLICTING_KARGS[@]}" "${lsm_args[@]}"; do
+        for arg in "${EAC_KARGS[@]}" "${CONFLICTING_KARGS[@]}" "${IOMMU_OFF_KARGS[@]}" "${lsm_args[@]}"; do
             next_set=0
             now_set=0
             next_has "$arg" && next_set=1
@@ -123,23 +131,34 @@ check-anticheat ACTION="":
         done
         if [[ $1 == --unset-kargs ]]; then
             for arg in "${EAC_KARGS[@]}"; do
-                next_has "$arg" && KARGS_FIX+=("--delete-if-present=${arg}")
+                next_has "$arg" || continue
+                # VFIO passthrough needs the IOMMU on, so leave it for setups that use it
+                if (( vfio )) && [[ $arg == intel_iommu=on ]]; then
+                    KARGS_KEPT+=("$arg")
+                else
+                    KARGS_FIX+=("--delete-if-present=${arg}")
+                fi
             done
             return 0
         fi
+        for arg in "${IOMMU_OFF_KARGS[@]}"; do
+            next_has "$arg" && IOMMU_OFF+=("$arg")
+        done
         for arg in "${CONFLICTING_KARGS[@]}"; do
             next_has "$arg" && KARGS_FIX+=("--delete-if-present=${arg}")
         done
         for arg in "${EAC_KARGS[@]}"; do
             next_has "$arg" || KARGS_FIX+=("--append-if-missing=${arg}")
         done
-        # The BPF LSM: keep the active LSMs and add bpf, in place of the next boot's lsm= (the kernel uses the last one)
+        # The BPF LSM. lsm= replaces the kernel's whole default list, so only add bpf to an lsm= that's
+        # already there, in place of the next boot's ones (the kernel uses the last)
         lsms=$(cat /sys/kernel/security/lsm 2>/dev/null)
-        if [[ -n $lsms && ,$lsms, != *,bpf,* ]] && ! [[ ${#next_lsm[@]} -gt 0 && ,${next_lsm[-1]#lsm=}, == *,bpf,* ]]; then
+        if [[ -n $lsms && ,$lsms, != *,bpf,* ]] && (( ${#next_lsm[@]} )) && [[ ,${next_lsm[-1]#lsm=}, != *,bpf,* ]]; then
+            last_lsm=${next_lsm[-1]#lsm=}
             for arg in "${next_lsm[@]}"; do
                 KARGS_FIX+=("--delete-if-present=${arg}")
             done
-            KARGS_FIX+=("--append-if-missing=lsm=${lsms},bpf")
+            KARGS_FIX+=("--append-if-missing=lsm=${last_lsm:+${last_lsm},}bpf")
         fi
     }
 
@@ -152,10 +171,16 @@ check-anticheat ACTION="":
             [[ -z $blocker ]] || refuse "Can't set EAC's kernel arguments. ${blocker}"
         fi
         plan_kargs "$ACTION" || refuse "Couldn't read the kernel arguments from rpm-ostree. Nothing was changed."
+        if [[ $ACTION == --set-kargs ]] && (( ${#IOMMU_OFF[@]} )); then
+            refuse "Can't set EAC's kernel arguments. The IOMMU is turned off with ${IOMMU_OFF[*]}, which is usually there because this hardware has trouble with it on. If you're sure it's safe, run 'rpm-ostree kargs$(printf ' --delete-if-present=%s' "${IOMMU_OFF[@]}")', reboot, then run this again."
+        fi
         (( REBOOT_PENDING )) && reboot_note=" Reboot to apply the pending kernel arguments."
+        (( ${#KARGS_KEPT[@]} )) && echo "Keeping ${KARGS_KEPT[*]}, which VFIO passthrough needs."
         if (( ! ${#KARGS_FIX[@]} )); then
             if [[ $ACTION == --set-kargs ]]; then
                 echo "EAC's kernel arguments are already set.${reboot_note}"
+            elif (( ${#KARGS_KEPT[@]} )); then
+                echo "None of EAC's other kernel arguments are set.${reboot_note}"
             else
                 echo "None of EAC's kernel arguments are set.${reboot_note}"
             fi
@@ -164,6 +189,9 @@ check-anticheat ACTION="":
         prompt="Set EAC's kernel arguments? [y/N] "
         [[ $ACTION == --unset-kargs ]] && prompt="Remove EAC's kernel arguments? EAC Linux v2 games won't run without them. [y/N] "
         echo "This will run: rpm-ostree kargs ${KARGS_FIX[*]}"
+        if [[ " ${KARGS_FIX[*]} " == *" --append-if-missing=lockdown=integrity "* ]]; then
+            echo "Lockdown also turns off hibernation, and blocks tools that write to /dev/mem, /dev/port or CPU registers, like undervolting and some fan control tools."
+        fi
         printf '%s' "$prompt"
         REPLY=""
         read -r REPLY
@@ -175,6 +203,9 @@ check-anticheat ACTION="":
         fi
         rpm-ostree kargs "${KARGS_FIX[@]}" || refuse "rpm-ostree couldn't change the kernel arguments. Nothing was changed."
         echo "Done. Reboot to apply, then run 'ujust check-anticheat' to check."
+        if [[ $ACTION == --set-kargs ]]; then
+            echo "If it doesn't boot, hold Shift or press Esc as it starts to open the boot menu, pick the previous entry, then run 'ujust check-anticheat --unset-kargs'."
+        fi
         exit 0
     }
 
@@ -479,7 +510,17 @@ check-anticheat ACTION="":
     elif [[ -z $LSMS ]]; then
         fail "BPF LSM active" "Couldn't read the active LSMs from /sys/kernel/security/lsm"
     else
-        fail "BPF LSM active" "Active LSMs: ${LSMS}. Run 'rpm-ostree kargs --append-if-missing=lsm=${LSMS},bpf'"
+        # lsm= replaces the kernel's whole default list, so only suggest adding bpf to one that's already there
+        LSM_ARGS=()
+        for arg in "${CMDLINE[@]}"; do
+            [[ $arg == lsm=* ]] && LSM_ARGS+=("$arg")
+        done
+        if (( ${#LSM_ARGS[@]} )); then
+            LAST_LSM=${LSM_ARGS[-1]#lsm=}
+            fail "BPF LSM active" "Active LSMs: ${LSMS}. The lsm= kernel argument leaves out bpf. Run 'rpm-ostree kargs$(printf ' --delete-if-present=%s' "${LSM_ARGS[@]}") --append-if-missing=lsm=${LAST_LSM:+${LAST_LSM},}bpf'"
+        else
+            fail "BPF LSM active" "Active LSMs: ${LSMS}. This kernel leaves bpf out of its default LSMs. Adding an lsm= kernel argument would replace that whole list, so this needs a kernel fix."
+        fi
     fi
 
     echo
@@ -492,7 +533,7 @@ check-anticheat ACTION="":
 
     [[ -n $ACTION ]] && kargs_action
     # Point at --set-kargs when it has something to set and can run here
-    if [[ -z $(set_kargs_blocker) ]] && plan_kargs --set-kargs; then
+    if [[ -z $(set_kargs_blocker) ]] && plan_kargs --set-kargs && (( ! ${#IOMMU_OFF[@]} )); then
         if (( ${#KARGS_FIX[@]} )); then
             echo "To set the kernel arguments EAC needs, run 'ujust check-anticheat --set-kargs'."
         elif (( REBOOT_PENDING )); then
