@@ -56,7 +56,7 @@ Bazzite est construit à partir de [ublue-os/main](https://github.com/ublue-os/m
 - Support complet des codecs matériels pour le décodage H264.
 - Support complet pour les runtimes OpenCL/HIP ROCM d'AMD.
 - Pilote [xone](https://github.com/medusalix/xone) pour les contrôleurs Xbox.
-- Prise en charge améliorée des volants avec plusieurs pilotes supplémentaires.
+- Prise en charge améliorée des volants de simulation de course avec plusieurs pilotes supplémentaires.
 - Support complet pour [DisplayLink](https://www.synaptics.com/products/displaylink-graphics).
 - Comprend les thèmes KDE de Valve issus de SteamOS.
 - [vkBasalt](https://github.com/DadSchoorse/vkBasalt), [MangoHud](https://github.com/flightlessmango/Mangohud) et [OBS VkCapture](https://github.com/nowrep/obs-vkcapture) installés et disponibles par défaut.
