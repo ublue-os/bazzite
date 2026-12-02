@@ -30,6 +30,81 @@ _enable_terra:
     sudo dnf5 config-manager enable terra
     sudo dnf5 config-manager enable terra-extras
 
+# Install Amethyst Mod Manager, a powerful MO2-like mod manager which supports many games. Options: install install-beta | add-to-steam | uninstall
+[group("apps")]
+install-amethyst-mod-manager ACTION="":
+	#!/usr/bin/env bash
+	set -eo pipefail
+	source /usr/lib/ujust/ujust.sh
+
+	install_amm_stable() {
+		echo "Installing Amethyst Mod Manager..."
+		flatpak remote-add --if-not-exists --user modmanager-origin https://chrisdkn.github.io/Amethyst-Mod-Manager/amethyst.flatpakrepo
+		flatpak install -y --user modmanager-origin io.github.Amethyst.ModManager/x86_64/stable
+	}
+	
+	install_amm_beta() {
+		echo "Installing Amethyst Mod Manager (Beta)..."
+		flatpak remote-add --if-not-exists --user modmanager-origin https://chrisdkn.github.io/Amethyst-Mod-Manager/amethyst.flatpakrepo
+		flatpak install -y --user modmanager-origin io.github.Amethyst.ModManager/x86_64/beta
+	}
+
+	add_amm_to_steam() {
+		echo "Adding Amethyst Mod Manager to your Steam library..."
+		/usr/bin/steamos-add-to-steam $HOME/.local/share/flatpak/exports/share/applications/io.github.Amethyst.ModManager.desktop
+		echo "AMM has been added to your Steam library and can be launched in Gaming Mode."
+	}
+
+	uninstall_amm() {
+		echo "Uninstalling Amethyst Mod Manager..."
+		flatpak uninstall -y --user io.github.Amethyst.ModManager/x86_64/beta io.github.Amethyst.ModManager/x86_64/stable
+		flatpak remote-delete --user modmanager-origin
+	}
+
+	OPTION="{{ ACTION }}"
+	    if [[ "$OPTION" == "help" ]]; then
+	        echo "Usage: ujust install-amethyst-mod-manager <option>"
+	        echo "  <option>: Specify the quick option to skip the prompt"
+	        echo "  Use 'install' to install or switch to Amethyst Mod Manager Stable"
+	        echo "  Use 'install-beta' to install or switch to AMM Beta"
+	        echo "  Use 'add-to-steam' to make the app available in Gaming Mode"
+	        echo "  Use 'uninstall' to uninstall AMM"
+	        exit 0
+	    elif [[ "$OPTION" == "install" ]]; then
+	        install_amm_stable
+	        exit 0
+	    elif [[ "$OPTION" == "install-beta" ]]; then
+	    	install_amm_beta
+	    	exit 0
+	    elif [[ "$OPTION" == "add-to-steam" ]]; then
+	    	add_amm_to_steam
+	    	exit 0
+	    elif [[ "$OPTION" == "uninstall" ]]; then
+	        uninstall_amm
+	        exit 0
+	    elif [[ -z "$OPTION" ]]; then
+	        echo "${bold}Amethyst Mod Manager${normal}"
+	        OPTION=$(ugum choose "Install" "Install (Beta)" "Add to Steam library" "Uninstall" "Exit without changes")
+	        case "$OPTION" in
+	            "Install")
+	                install_amm_stable
+	                ;;
+	            "Install (Beta)")
+	            	install_amm_beta
+	            	;;
+	            "Add to Steam library")
+	            	add_amm_to_steam
+	            	;;
+	            "Uninstall")
+	                uninstall_amm
+	                ;;
+	            *)
+	                echo "No changes made."
+	                ;;
+	        esac
+	        exit 0
+	    fi
+
 # Manage CoolerControl for viewing sensors and creating fan and pump profiles. Options: status | install | uninstall
 [group("apps")]
 install-coolercontrol ACTION="":
