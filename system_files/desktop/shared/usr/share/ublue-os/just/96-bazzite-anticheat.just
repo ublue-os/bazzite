@@ -6,8 +6,9 @@ check-anticheat ACTION="":
     set -uo pipefail
     source /usr/lib/ujust/ujust.sh
 
-    # Requirements, and the signing keys EAC Linux v2 treats as well-known, come from:
-    REQUIREMENTS_URL="https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2"
+    # Epic's Linux setup steps, including Bazzite's kernel arguments
+    REQUIREMENTS_URL="https://www.easy.ac/support/articles#linux-setup"
+    # The signing keys EAC Linux v2 treats as well-known come from https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2
     WELL_KNOWN_KEYS='Canonical Ltd\. Master Certificate Authority|Fedora Secure Boot CA|Universal Blue|Debian Secure Boot CA|openSUSE Secure Boot CA|SUSE Linux Enterprise Secure Boot CA|Rocky Linux Secure Boot Root CA|Microsoft (Corporation )?UEFI CA|AlmaLinux Secure Boot CA'
 
     PASSED=0
