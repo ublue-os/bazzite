@@ -53,6 +53,12 @@ check-anticheat:
     echo "Requirements: ${REQUIREMENTS_URL}"
     echo
 
+    # Every NVIDIA image (nvidia, nvidia-open, deck-nvidia, dx-nvidia) has nvidia in its name
+    IMAGE_NAME=$(jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null)
+    if [[ $IMAGE_NAME == *nvidia* ]]; then
+        printf '%s[WARN]%s %s\n\n' "${yellow}${bold}" "${normal}" "There are known issues with NVIDIA systems."
+    fi
+
     if /usr/libexec/hwsupport/valve-hardware; then
         fail "Supported hardware" "This device's firmware doesn't fully support Secure Boot yet. Do not enable it, as it can stop the device from booting. Contact the manufacturer about a firmware update."
         exit 0
