@@ -63,6 +63,8 @@ check-anticheat:
         pass "Secure Boot enabled"
     else
         fail "Secure Boot enabled" "Enable Secure Boot in your BIOS (mokutil says: ${SB_STATE//$'\n'/ })"
+        # Bazzite's kernel is only signed with its own key, so shim won't boot it until that key is enrolled
+        printf '       %s\n' "Before you turn it on, run 'ujust enroll-secure-boot-key' and reboot to enroll Bazzite's key, or this system won't boot."
         printf '       %s\n' "Follow this guide to set it up: https://docs.bazzite.gg/General/Installation_Guide/secure_boot/"
     fi
 
@@ -310,8 +312,11 @@ check-anticheat:
     LOCKDOWN=$(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null)
     LOCKDOWN_FIX="--append-if-missing=lockdown=integrity"
     has_karg lockdown=confidentiality && LOCKDOWN_FIX="--delete=lockdown=confidentiality ${LOCKDOWN_FIX}"
-    # Handhelds adjust TDP on the fly, so never hand them a lockdown command
     LOCKDOWN_RUN=" Run 'rpm-ostree kargs ${LOCKDOWN_FIX}'"
+    # With Secure Boot off the kernel ignores enrolled MOKs, and lockdown refuses modules it can't verify,
+    # so Bazzite's drivers (NVIDIA's included) would stop loading
+    (( SECURE_BOOT )) || LOCKDOWN_RUN=" Set up Secure Boot first, then run this again. With Secure Boot off, lockdown stops Bazzite's drivers, like NVIDIA's, from loading."
+    # Handhelds adjust TDP on the fly, so never hand them a lockdown command
     (( HANDHELD )) && LOCKDOWN_RUN=""
     if [[ $LOCKDOWN == integrity ]] && has_karg lockdown=integrity; then
         pass "Kernel lockdown integrity mode" "Lockdown mode is 'integrity'"
