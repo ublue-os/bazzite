@@ -535,7 +535,7 @@ check-anticheat ACTION="":
     if [[ -z $(set_kargs_blocker) ]] && plan_kargs --set-kargs && (( ! ${#IOMMU_OFF[@]} )); then
         if (( ${#KARGS_FIX[@]} )); then
             echo
-            echo "To set the kernel arguments EAC needs, run 'ujust check-anticheat --set-kargs'."
+            echo "To set the kernel arguments EAC needs, run ${cyan}${bold}ujust check-anticheat --set-kargs${normal}"
         elif (( REBOOT_PENDING )); then
             echo
             echo "EAC's kernel arguments are set for the next boot. Reboot to apply them."
