@@ -1,6 +1,7 @@
-# Check whether this system meets the requirements of Easy Anti-Cheat Linux v2 (Fortnite and other EAC v2 games)
+# Check whether this system meets the requirements of Easy Anti-Cheat Linux v2 (Fortnite and other EAC v2 games). --set-kargs or --unset-kargs adds or removes EAC's kernel arguments
 [group("gaming")]
-check-anticheat:
+[positional-arguments]
+check-anticheat ACTION="":
     #!/usr/bin/pkexec /usr/bin/bash
     set -uo pipefail
     source /usr/lib/ujust/ujust.sh
@@ -48,6 +49,9 @@ check-anticheat:
     SECURE_BOOT=0
     [[ $SB_STATE == *"SecureBoot enabled"* && $SB_STATE != *"validation is disabled"* ]] && SECURE_BOOT=1
     KERNEL="/usr/lib/modules/$(uname -r)/vmlinuz"
+    # Kernel taint flags, or empty if they can't be read. 8192 means an unsigned module was loaded
+    TAINTED=$(cat /proc/sys/kernel/tainted 2>/dev/null)
+    [[ $TAINTED =~ ^[0-9]+$ ]] || TAINTED=""
 
     echo "${bold}Easy Anti-Cheat Linux v2 readiness check${normal}"
     echo "Requirements: ${REQUIREMENTS_URL}"
@@ -59,8 +63,124 @@ check-anticheat:
         printf '%s[WARN]%s %s\n\n' "${yellow}${bold}" "${normal}" "There are known issues with NVIDIA systems."
     fi
 
+    # --set-kargs and --unset-kargs run every check, then change the kernel arguments for the next boot
+    ACTION=${1:-}
+    if [[ -n $ACTION && $ACTION != --set-kargs && $ACTION != --unset-kargs ]]; then
+        echo "${red}${bold}Unknown option '${ACTION}'.${normal} Use --set-kargs or --unset-kargs, or nothing to run the check."
+        exit 1
+    fi
+    EAC_KARGS=(lockdown=integrity iommu.passthrough=0 intel_iommu=on sysctl.kernel.kexec_load_disabled=1)
+    CONFLICTING_KARGS=(iommu=pt iommu=off iommu.passthrough=1 amd_iommu=pt amd_iommu=off intel_iommu=off lockdown=confidentiality)
+    NEXT=()
+    next_has() {
+        local arg
+        for arg in "${NEXT[@]}"; do
+            [[ $arg == "$1" ]] && return 0
+        done
+        return 1
+    }
+    refuse() {
+        echo "${red}${bold}${1}${normal}"
+        exit 1
+    }
+
+    # Why --set-kargs can't run here, if anything
+    set_kargs_blocker() {
+        if /usr/libexec/hwsupport/valve-hardware &>/dev/null; then
+            echo "This device's firmware doesn't fully support Secure Boot yet."
+        elif (( HANDHELD )); then
+            echo "Handhelds adjust TDP on the fly, and kernel lockdown can break that."
+        elif (( ! SECURE_BOOT )); then
+            echo "Secure Boot is off, and with it off lockdown stops Bazzite's drivers, like NVIDIA's, from loading. Run 'ujust enroll-secure-boot-key', reboot, enable Secure Boot, then run this again."
+        elif [[ -z $TAINTED ]] || (( TAINTED & 8192 )); then
+            # Unsigned modules only load while signatures aren't enforced, and lockdown would stop them after a reboot
+            echo "Unsigned kernel modules have been loaded during this boot, and lockdown would stop them from loading."
+        fi
+    }
+
+    # What --set-kargs or --unset-kargs ($1) would change, in KARGS_FIX. They change the next boot's kernel
+    # arguments, so this works from what rpm-ostree has for it, and fails if rpm-ostree can't say
+    plan_kargs() {
+        local next_kargs arg lsms next_set now_set
+        local lsm_args=() next_lsm=()
+        KARGS_FIX=()
+        REBOOT_PENDING=0
+        next_kargs=$(rpm-ostree kargs 2>/dev/null) || return 1
+        read -ra NEXT <<<"$next_kargs"
+        for arg in "${NEXT[@]}" "${CMDLINE[@]}"; do
+            [[ $arg == lsm=* ]] && lsm_args+=("$arg")
+        done
+        for arg in "${NEXT[@]}"; do
+            [[ $arg == lsm=* ]] && next_lsm+=("$arg")
+        done
+        # A change to these that this boot doesn't have yet means a reboot is still pending
+        for arg in "${EAC_KARGS[@]}" "${CONFLICTING_KARGS[@]}" "${lsm_args[@]}"; do
+            next_set=0
+            now_set=0
+            next_has "$arg" && next_set=1
+            has_karg "$arg" && now_set=1
+            (( next_set == now_set )) || REBOOT_PENDING=1
+        done
+        if [[ $1 == --unset-kargs ]]; then
+            for arg in "${EAC_KARGS[@]}"; do
+                next_has "$arg" && KARGS_FIX+=("--delete-if-present=${arg}")
+            done
+            return 0
+        fi
+        for arg in "${CONFLICTING_KARGS[@]}"; do
+            next_has "$arg" && KARGS_FIX+=("--delete-if-present=${arg}")
+        done
+        for arg in "${EAC_KARGS[@]}"; do
+            next_has "$arg" || KARGS_FIX+=("--append-if-missing=${arg}")
+        done
+        # The BPF LSM: keep the active LSMs and add bpf, in place of the next boot's lsm= (the kernel uses the last one)
+        lsms=$(cat /sys/kernel/security/lsm 2>/dev/null)
+        if [[ -n $lsms && ,$lsms, != *,bpf,* ]] && ! [[ ${#next_lsm[@]} -gt 0 && ,${next_lsm[-1]#lsm=}, == *,bpf,* ]]; then
+            for arg in "${next_lsm[@]}"; do
+                KARGS_FIX+=("--delete-if-present=${arg}")
+            done
+            KARGS_FIX+=("--append-if-missing=lsm=${lsms},bpf")
+        fi
+    }
+
+    # --set-kargs or --unset-kargs, once the checks have run
+    kargs_action() {
+        local blocker prompt reboot_note=""
+        echo
+        if [[ $ACTION == --set-kargs ]]; then
+            blocker=$(set_kargs_blocker)
+            [[ -z $blocker ]] || refuse "Can't set EAC's kernel arguments. ${blocker}"
+        fi
+        plan_kargs "$ACTION" || refuse "Couldn't read the kernel arguments from rpm-ostree. Nothing was changed."
+        (( REBOOT_PENDING )) && reboot_note=" Reboot to apply the pending kernel arguments."
+        if (( ! ${#KARGS_FIX[@]} )); then
+            if [[ $ACTION == --set-kargs ]]; then
+                echo "EAC's kernel arguments are already set.${reboot_note}"
+            else
+                echo "None of EAC's kernel arguments are set.${reboot_note}"
+            fi
+            exit 0
+        fi
+        prompt="Set EAC's kernel arguments? [y/N] "
+        [[ $ACTION == --unset-kargs ]] && prompt="Remove EAC's kernel arguments? EAC Linux v2 games won't run without them. [y/N] "
+        echo "This will run: rpm-ostree kargs ${KARGS_FIX[*]}"
+        printf '%s' "$prompt"
+        REPLY=""
+        read -r REPLY
+        # Without a terminal there's no Enter to end the prompt line
+        [[ -t 0 ]] || echo
+        if [[ ! ${REPLY,,} =~ ^y(es)?$ ]]; then
+            echo "Cancelled. Nothing was changed."
+            exit 0
+        fi
+        rpm-ostree kargs "${KARGS_FIX[@]}" || refuse "rpm-ostree couldn't change the kernel arguments. Nothing was changed."
+        echo "Done. Reboot to apply, then run 'ujust check-anticheat' to check."
+        exit 0
+    }
+
     if /usr/libexec/hwsupport/valve-hardware; then
         fail "Supported hardware" "This device's firmware doesn't fully support Secure Boot yet. Do not enable it, as it can stop the device from booting. Contact the manufacturer about a firmware update."
+        [[ -n $ACTION ]] && kargs_action
         exit 0
     fi
 
@@ -264,7 +384,9 @@ check-anticheat:
         skip "Signed kernel modules" "Bazzite's drivers are only trusted with Secure Boot on. See the guide above."
     elif (( ${#UNSIGNED[@]} )); then
         fail "Signed kernel modules" "Unsigned modules loaded: ${UNSIGNED[*]}"
-    elif (( $(cat /proc/sys/kernel/tainted) & 8192 )); then
+    elif [[ -z $TAINTED ]]; then
+        fail "Signed kernel modules" "Couldn't read the kernel's taint flags from /proc/sys/kernel/tainted"
+    elif (( TAINTED & 8192 )); then
         fail "Signed kernel modules" "An unsigned module was loaded during this boot (reboot to clear)"
     else
         pass "Signed kernel modules" "All ${MODULES} loaded modules are signed"
@@ -364,6 +486,16 @@ check-anticheat:
     if (( FAILED )); then
         echo "${red}${bold}${FAILED} of $((PASSED + FAILED + SKIPPED)) checks failed.${normal} Fix the items above, then reboot and run this again."
         echo "Kernel argument changes take effect after a reboot."
-        exit 0
+    else
+        echo "${green}${bold}All $((PASSED + FAILED + SKIPPED)) checks passed.${normal} This system meets the EAC Linux v2 requirements."
     fi
-    echo "${green}${bold}All $((PASSED + FAILED + SKIPPED)) checks passed.${normal} This system meets the EAC Linux v2 requirements."
+
+    [[ -n $ACTION ]] && kargs_action
+    # Point at --set-kargs when it has something to set and can run here
+    if [[ -z $(set_kargs_blocker) ]] && plan_kargs --set-kargs; then
+        if (( ${#KARGS_FIX[@]} )); then
+            echo "To set the kernel arguments EAC needs, run 'ujust check-anticheat --set-kargs'."
+        elif (( REBOOT_PENDING )); then
+            echo "EAC's kernel arguments are set for the next boot. Reboot to apply them."
+        fi
+    fi
