@@ -32,6 +32,24 @@ screens:
   - title: "Install Applications"
     description: "Get and configure software"
     actions:
+      - id: "amethyst-mod-manager"
+        title: "Amethyst Mod Manager"
+        description: "A powerful MO2-like mod manager which supports many games."
+        default: false
+        status_script: "ujust install-amethyst-mod-manager status"
+        options:
+          - id: "install"
+            label: "Install Amethyst Mod Manager"
+            script: 'ujust install-amethyst-mod-manager install; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "install-beta"
+            label: "Install AMM (Beta)"
+            script: 'ujust install-amethyst-mod-manager install-beta; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "add-to-steam"
+            label: "Add AMM to Steam and make it available in Gaming Mode"
+            script: "ujust install-amethyst-mod-manager add-to-steam"
+          - id: "uninstall"
+            label: "Uninstall AMM and remove its Flatpak remote"
+            script: 'ujust install-amethyst-mod-manager uninstall; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "android-platform-tools"
         title: "Android Platform Tools"
         description: "Command-line tools for interfacing with the Android operating system — intalled using Brew."
