@@ -30,7 +30,7 @@ _enable_terra:
     sudo dnf5 config-manager enable terra
     sudo dnf5 config-manager enable terra-extras
 
-# Install Amethyst Mod Manager, a powerful MO2-like mod manager which supports many games. Options: install | uninstall
+# Install Amethyst Mod Manager, a powerful MO2-like mod manager which supports many games. Options: status | install | install-beta | add-to-steam | uninstall
 [group("apps")]
 install-amethyst-mod-manager ACTION="":
 	#!/usr/bin/env bash
@@ -128,6 +128,7 @@ install-amethyst-mod-manager ACTION="":
 	        esac
 	        exit 0
 	    fi
+
 # Manage CoolerControl for viewing sensors and creating fan and pump profiles. Options: status | install | uninstall
 [group("apps")]
 install-coolercontrol ACTION="":
