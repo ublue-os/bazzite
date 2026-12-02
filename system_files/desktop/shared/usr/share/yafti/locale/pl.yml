@@ -318,6 +318,9 @@ actions:
   "verify-image":
     title: "Przełącz na zweryfikowany obraz"
     description: "Sprawdź, czy używasz niezweryfikowanego obrazu Bazzite, i w razie potrzeby przełącz system na podpisany obraz."
+  "check-anticheat":
+    title: "Sprawdź Anti-Cheat"
+    description: "Użyj wbudowanego narzędzia, aby sprawdzić gotowość systemu do uruchamiania gier z EACv2 w Bazzite."
   "wake-on-lan":
     title: "Włącz funkcję Wake-on-LAN"
     description: "Przełącz wykrywanie pakietów „magic packet” na karcie sieciowej LAN, umożliwiając zdalne wybudzanie urządzenia."
