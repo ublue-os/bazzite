@@ -10,6 +10,9 @@ set -xeuo pipefail
 echo "::group::Finalize bazzite-deck image"
 trap 'echo "::endgroup::"' EXIT
 
+echo "==> Adding deck justfile imports..."
+echo 'import "/usr/share/ublue-os/just/95-bazzite-deck-session.just"' >> /usr/share/ublue-os/justfile
+
 # -- Configure desktop autostart --
 # Move Steam autostart entry to the system-wide autostart directory.
 echo "==> Configuring desktop autostart..."

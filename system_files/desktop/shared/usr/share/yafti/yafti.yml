@@ -485,6 +485,10 @@ screens:
         description: "Detect if you are on an ‘unverified’ image of Bazzite and then, if applicable, move you to a signed one."
         default: false
         script: 'ujust verify-image; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+      - id: "check-anticheat"
+        title: "Check Anti-Cheat"
+        description: "Use our built in tool to check your systems readiness to play EACv2 games on Bazzite."
+        script: 'ujust check-anticheat; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "wake-on-lan"
         title: "Enable Wake-on-LAN functionality"
         description: "Toggle ‘magic packet’ detection for your LAN adapter, allowing remote powering on of your device."
