@@ -1,12 +1,14 @@
-# Check whether this system meets the requirements of Easy Anti-Cheat Linux v2 (Fortnite and other EAC v2 games)
+# Check whether this system meets the requirements of Easy Anti-Cheat Linux v2 (Fortnite and other EAC v2 games). --set-kargs or --unset-kargs adds or removes EAC's kernel arguments
 [group("gaming")]
-check-anticheat:
+[positional-arguments]
+check-anticheat ACTION="":
     #!/usr/bin/pkexec /usr/bin/bash
     set -uo pipefail
     source /usr/lib/ujust/ujust.sh
 
-    # Requirements, and the signing keys EAC Linux v2 treats as well-known, come from:
-    REQUIREMENTS_URL="https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2"
+    # Epic's Linux setup steps, including Bazzite's kernel arguments
+    REQUIREMENTS_URL="https://www.easy.ac/support/articles#linux-setup"
+    # The signing keys EAC Linux v2 treats as well-known come from https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2
     WELL_KNOWN_KEYS='Canonical Ltd\. Master Certificate Authority|Fedora Secure Boot CA|Universal Blue|Debian Secure Boot CA|openSUSE Secure Boot CA|SUSE Linux Enterprise Secure Boot CA|Rocky Linux Secure Boot Root CA|Microsoft (Corporation )?UEFI CA|AlmaLinux Secure Boot CA'
 
     PASSED=0
@@ -41,20 +43,176 @@ check-anticheat:
     SYS_VENDOR=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)
     CHASSIS=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)
     HANDHELD=0
-    # SMBIOS chassis types 30-32 are tablet, convertible and detachable, which is how handhelds report
-    [[ $SYS_VENDOR == Valve || $CHASSIS =~ ^3[012]$ ]] && HANDHELD=1
+    # Bazzite's list of handhelds, plus SMBIOS chassis types 30-32 (tablet, convertible and detachable) for ones it doesn't know yet
+    if /usr/libexec/hwsupport/handheld-hardware &>/dev/null || [[ $SYS_VENDOR == Valve || $CHASSIS =~ ^3[012]$ ]]; then
+        HANDHELD=1
+    fi
 
     SB_STATE=$(mokutil --sb-state 2>&1)
     SECURE_BOOT=0
     [[ $SB_STATE == *"SecureBoot enabled"* && $SB_STATE != *"validation is disabled"* ]] && SECURE_BOOT=1
     KERNEL="/usr/lib/modules/$(uname -r)/vmlinuz"
+    # Kernel taint flags, or empty if they can't be read. 8192 means an unsigned module was loaded
+    TAINTED=$(cat /proc/sys/kernel/tainted 2>/dev/null)
+    [[ $TAINTED =~ ^[0-9]+$ ]] || TAINTED=""
 
     echo "${bold}Easy Anti-Cheat Linux v2 readiness check${normal}"
     echo "Requirements: ${REQUIREMENTS_URL}"
     echo
 
+    # Every NVIDIA image (nvidia, nvidia-open, deck-nvidia, dx-nvidia) has nvidia in its name
+    IMAGE_NAME=$(jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null)
+    if [[ $IMAGE_NAME == *nvidia* ]]; then
+        printf '%s[WARN]%s %s\n\n' "${yellow}${bold}" "${normal}" "There are known issues with NVIDIA systems."
+    fi
+
+    # --set-kargs and --unset-kargs run every check, then change the kernel arguments for the next boot
+    ACTION=${1:-}
+    if [[ -n $ACTION && $ACTION != --set-kargs && $ACTION != --unset-kargs ]]; then
+        echo "${red}${bold}Unknown option '${ACTION}'.${normal} Use --set-kargs or --unset-kargs, or nothing to run the check."
+        exit 1
+    fi
+    EAC_KARGS=(lockdown=integrity iommu.passthrough=0 intel_iommu=on sysctl.kernel.kexec_load_disabled=1)
+    CONFLICTING_KARGS=(iommu=pt iommu.passthrough=1 amd_iommu=pt lockdown=confidentiality)
+    # These are usually there because the hardware has trouble with the IOMMU on, so --set-kargs never removes them
+    IOMMU_OFF_KARGS=(iommu=off amd_iommu=off intel_iommu=off)
+    NEXT=()
+    next_has() {
+        local arg
+        for arg in "${NEXT[@]}"; do
+            [[ $arg == "$1" ]] && return 0
+        done
+        return 1
+    }
+    refuse() {
+        echo "${red}${bold}${1}${normal}"
+        exit 1
+    }
+
+    # Why --set-kargs can't run here, if anything
+    set_kargs_blocker() {
+        if /usr/libexec/hwsupport/valve-hardware &>/dev/null; then
+            echo "This device's firmware doesn't fully support Secure Boot yet."
+        elif (( HANDHELD )); then
+            echo "Handhelds adjust TDP on the fly, and kernel lockdown can break that."
+        elif (( ! SECURE_BOOT )); then
+            echo "Secure Boot is off, and with it off lockdown stops Bazzite's drivers, like NVIDIA's, from loading. Run 'ujust enroll-secure-boot-key', reboot, enable Secure Boot, then run this again."
+        elif [[ -z $TAINTED ]] || (( TAINTED & 8192 )); then
+            # Unsigned modules only load while signatures aren't enforced, and lockdown would stop them after a reboot
+            echo "Unsigned kernel modules have been loaded during this boot, and lockdown would stop them from loading."
+        fi
+    }
+
+    # What --set-kargs or --unset-kargs ($1) would change, in KARGS_FIX. They change the next boot's kernel
+    # arguments, so this works from what rpm-ostree has for it, and fails if rpm-ostree can't say.
+    # Also sets IOMMU_OFF (kargs that stop --set-kargs) and KARGS_KEPT (kargs --unset-kargs leaves for VFIO)
+    plan_kargs() {
+        local next_kargs arg lsms last_lsm next_set now_set vfio=0
+        local lsm_args=() next_lsm=()
+        KARGS_FIX=()
+        KARGS_KEPT=()
+        IOMMU_OFF=()
+        REBOOT_PENDING=0
+        next_kargs=$(rpm-ostree kargs 2>/dev/null) || return 1
+        read -ra NEXT <<<"$next_kargs"
+        for arg in "${NEXT[@]}" "${CMDLINE[@]}"; do
+            [[ $arg == lsm=* ]] && lsm_args+=("$arg")
+        done
+        for arg in "${NEXT[@]}"; do
+            [[ $arg == lsm=* ]] && next_lsm+=("$arg")
+            [[ $arg == rd.driver.pre=vfio-pci || $arg == vfio_pci.ids=* ]] && vfio=1
+        done
+        # A change to these that this boot doesn't have yet means a reboot is still pending
+        for arg in "${EAC_KARGS[@]}" "${CONFLICTING_KARGS[@]}" "${IOMMU_OFF_KARGS[@]}" "${lsm_args[@]}"; do
+            next_set=0
+            now_set=0
+            next_has "$arg" && next_set=1
+            has_karg "$arg" && now_set=1
+            (( next_set == now_set )) || REBOOT_PENDING=1
+        done
+        if [[ $1 == --unset-kargs ]]; then
+            for arg in "${EAC_KARGS[@]}"; do
+                next_has "$arg" || continue
+                # VFIO passthrough needs the IOMMU on, so leave it for setups that use it
+                if (( vfio )) && [[ $arg == intel_iommu=on ]]; then
+                    KARGS_KEPT+=("$arg")
+                else
+                    KARGS_FIX+=("--delete-if-present=${arg}")
+                fi
+            done
+            return 0
+        fi
+        for arg in "${IOMMU_OFF_KARGS[@]}"; do
+            next_has "$arg" && IOMMU_OFF+=("$arg")
+        done
+        for arg in "${CONFLICTING_KARGS[@]}"; do
+            next_has "$arg" && KARGS_FIX+=("--delete-if-present=${arg}")
+        done
+        for arg in "${EAC_KARGS[@]}"; do
+            next_has "$arg" || KARGS_FIX+=("--append-if-missing=${arg}")
+        done
+        # The BPF LSM. lsm= replaces the kernel's whole default list, so only add bpf to an lsm= that's
+        # already there, in place of the next boot's ones (the kernel uses the last)
+        lsms=$(cat /sys/kernel/security/lsm 2>/dev/null)
+        if [[ -n $lsms && ,$lsms, != *,bpf,* ]] && (( ${#next_lsm[@]} )) && [[ ,${next_lsm[-1]#lsm=}, != *,bpf,* ]]; then
+            last_lsm=${next_lsm[-1]#lsm=}
+            for arg in "${next_lsm[@]}"; do
+                KARGS_FIX+=("--delete-if-present=${arg}")
+            done
+            KARGS_FIX+=("--append-if-missing=lsm=${last_lsm:+${last_lsm},}bpf")
+        fi
+    }
+
+    # --set-kargs or --unset-kargs, once the checks have run
+    kargs_action() {
+        local blocker prompt reboot_note=""
+        echo
+        if [[ $ACTION == --set-kargs ]]; then
+            blocker=$(set_kargs_blocker)
+            [[ -z $blocker ]] || refuse "Can't set EAC's kernel arguments. ${blocker}"
+        fi
+        plan_kargs "$ACTION" || refuse "Couldn't read the kernel arguments from rpm-ostree. Nothing was changed."
+        if [[ $ACTION == --set-kargs ]] && (( ${#IOMMU_OFF[@]} )); then
+            refuse "Can't set EAC's kernel arguments. The IOMMU is turned off with ${IOMMU_OFF[*]}, which is usually there because this hardware has trouble with it on. If you're sure it's safe, run 'rpm-ostree kargs$(printf ' --delete-if-present=%s' "${IOMMU_OFF[@]}")', reboot, then run this again."
+        fi
+        (( REBOOT_PENDING )) && reboot_note=" Reboot to apply the pending kernel arguments."
+        (( ${#KARGS_KEPT[@]} )) && echo "Keeping ${KARGS_KEPT[*]}, which VFIO passthrough needs."
+        if (( ! ${#KARGS_FIX[@]} )); then
+            if [[ $ACTION == --set-kargs ]]; then
+                echo "EAC's kernel arguments are already set.${reboot_note}"
+            elif (( ${#KARGS_KEPT[@]} )); then
+                echo "None of EAC's other kernel arguments are set.${reboot_note}"
+            else
+                echo "None of EAC's kernel arguments are set.${reboot_note}"
+            fi
+            exit 0
+        fi
+        prompt="Set EAC's kernel arguments? [y/N] "
+        [[ $ACTION == --unset-kargs ]] && prompt="Remove EAC's kernel arguments? EAC Linux v2 games won't run without them. [y/N] "
+        echo "This will run: rpm-ostree kargs ${KARGS_FIX[*]}"
+        if [[ " ${KARGS_FIX[*]} " == *" --append-if-missing=lockdown=integrity "* ]]; then
+            echo "Lockdown also turns off hibernation, and blocks tools that write to /dev/mem, /dev/port or CPU registers, like undervolting and some fan control tools."
+        fi
+        printf '%s' "$prompt"
+        REPLY=""
+        read -r REPLY
+        # Without a terminal there's no Enter to end the prompt line
+        [[ -t 0 ]] || echo
+        if [[ ! ${REPLY,,} =~ ^y(es)?$ ]]; then
+            echo "Cancelled. Nothing was changed."
+            exit 0
+        fi
+        rpm-ostree kargs "${KARGS_FIX[@]}" || refuse "rpm-ostree couldn't change the kernel arguments. Nothing was changed."
+        echo "Done. Reboot to apply, then run 'ujust check-anticheat' to check."
+        if [[ $ACTION == --set-kargs ]]; then
+            echo "If it doesn't boot, hold Shift or press Esc as it starts to open the boot menu, pick the previous entry, then run 'ujust check-anticheat --unset-kargs'."
+        fi
+        exit 0
+    }
+
     if /usr/libexec/hwsupport/valve-hardware; then
         fail "Supported hardware" "This device's firmware doesn't fully support Secure Boot yet. Do not enable it, as it can stop the device from booting. Contact the manufacturer about a firmware update."
+        [[ -n $ACTION ]] && kargs_action
         exit 0
     fi
 
@@ -63,6 +221,8 @@ check-anticheat:
         pass "Secure Boot enabled"
     else
         fail "Secure Boot enabled" "Enable Secure Boot in your BIOS (mokutil says: ${SB_STATE//$'\n'/ })"
+        # Bazzite's kernel is only signed with its own key, so shim won't boot it until that key is enrolled
+        printf '       %s\n' "Before you turn it on, run 'ujust enroll-secure-boot-key' and reboot to enroll Bazzite's key, or this system won't boot."
         printf '       %s\n' "Follow this guide to set it up: https://docs.bazzite.gg/General/Installation_Guide/secure_boot/"
     fi
 
@@ -256,52 +416,91 @@ check-anticheat:
         skip "Signed kernel modules" "Bazzite's drivers are only trusted with Secure Boot on. See the guide above."
     elif (( ${#UNSIGNED[@]} )); then
         fail "Signed kernel modules" "Unsigned modules loaded: ${UNSIGNED[*]}"
-    elif (( $(cat /proc/sys/kernel/tainted) & 8192 )); then
+    elif [[ -z $TAINTED ]]; then
+        fail "Signed kernel modules" "Couldn't read the kernel's taint flags from /proc/sys/kernel/tainted"
+    elif (( TAINTED & 8192 )); then
         fail "Signed kernel modules" "An unsigned module was loaded during this boot (reboot to clear)"
     else
         pass "Signed kernel modules" "All ${MODULES} loaded modules are signed"
     fi
 
-    # 5. IOMMU enabled, with passthrough disabled (not required on handhelds)
-    PASSTHROUGH=""
-    for arg in iommu=pt iommu=off iommu.passthrough=1 amd_iommu=pt amd_iommu=off intel_iommu=off; do
-        has_karg "$arg" && PASSTHROUGH="$arg"
+    # 5. IOMMU enabled, with passthrough disabled (not required on handhelds).
+    # EAC wants both kargs on the command line, on AMD too, not just a kernel default.
+    # The hints only say what's missing, since --set-kargs sets them
+    PASSTHROUGH=()
+    for arg in iommu=pt iommu.passthrough=1 amd_iommu=pt; do
+        has_karg "$arg" && PASSTHROUGH+=("$arg")
     done
-    if [[ -z $PASSTHROUGH ]] && ! has_karg iommu.passthrough=0 &&
+    IOMMU_OFF_NOW=()
+    for arg in "${IOMMU_OFF_KARGS[@]}"; do
+        has_karg "$arg" && IOMMU_OFF_NOW+=("$arg")
+    done
+    IOMMU_MISSING=0
+    for arg in iommu.passthrough=0 intel_iommu=on; do
+        has_karg "$arg" || IOMMU_MISSING=1
+    done
+    DEFAULT_PASSTHROUGH=0
+    if ! has_karg iommu.passthrough=0 &&
         grep -q '^CONFIG_IOMMU_DEFAULT_PASSTHROUGH=y' "/usr/lib/modules/$(uname -r)/config" 2>/dev/null; then
-        PASSTHROUGH=default
+        DEFAULT_PASSTHROUGH=1
     fi
-    if compgen -G '/sys/class/iommu/*' >/dev/null && [[ -z $PASSTHROUGH ]]; then
-        pass "IOMMU enabled, passthrough disabled"
-    elif (( HANDHELD )); then
-        pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
-    elif [[ $PASSTHROUGH == default ]]; then
-        fail "IOMMU enabled, passthrough disabled" "Passthrough is on by default in this kernel. Run 'rpm-ostree kargs --append-if-missing=iommu.passthrough=0'"
-    elif [[ -n $PASSTHROUGH ]]; then
-        fail "IOMMU enabled, passthrough disabled" "Passthrough is on (${PASSTHROUGH}). Remove it with 'rpm-ostree kargs --delete=${PASSTHROUGH}'"
-    elif grep -q GenuineIntel /proc/cpuinfo; then
-        fail "IOMMU enabled, passthrough disabled" "Enable VT-d in your BIOS, then run 'rpm-ostree kargs --append-if-missing=intel_iommu=on'"
-    else
+    IOMMU_DEVICE=0
+    compgen -G '/sys/class/iommu/*' >/dev/null && IOMMU_DEVICE=1
+    if (( HANDHELD )); then
+        # The IOMMU kargs aren't needed on handhelds, so only mention it when the IOMMU is off or in passthrough
+        if (( ! IOMMU_DEVICE || ${#PASSTHROUGH[@]} || ${#IOMMU_OFF_NOW[@]} || DEFAULT_PASSTHROUGH )); then
+            pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
+        else
+            pass "IOMMU enabled, passthrough disabled"
+        fi
+    elif (( ${#IOMMU_OFF_NOW[@]} )); then
+        # --set-kargs never removes these, so this is the one hint that still gives a command
+        fail "IOMMU enabled, passthrough disabled" "The IOMMU is turned off with ${IOMMU_OFF_NOW[*]}, which is usually there because this hardware has trouble with it on. If you're sure it's safe, run 'rpm-ostree kargs$(printf ' --delete-if-present=%s' "${IOMMU_OFF_NOW[@]}")'"
+    elif (( ! IOMMU_DEVICE )) && grep -q GenuineIntel /proc/cpuinfo; then
+        fail "IOMMU enabled, passthrough disabled" "Enable VT-d in your BIOS"
+    elif (( ! IOMMU_DEVICE )); then
         fail "IOMMU enabled, passthrough disabled" "Enable IOMMU (AMD-Vi) in your BIOS"
+    elif (( ! ${#PASSTHROUGH[@]} && ! IOMMU_MISSING )); then
+        pass "IOMMU enabled, passthrough disabled"
+    elif (( ${#PASSTHROUGH[@]} )); then
+        fail "IOMMU enabled, passthrough disabled" "Passthrough is on (${PASSTHROUGH[*]})"
+    elif (( DEFAULT_PASSTHROUGH )); then
+        fail "IOMMU enabled, passthrough disabled" "Passthrough is on by default in this kernel"
+    else
+        fail "IOMMU enabled, passthrough disabled" "EAC needs iommu.passthrough=0 and intel_iommu=on on the kernel command line"
     fi
 
-    # 6. Kernel lockdown in integrity mode (confidentiality mode is a superset)
+    # 6. Kernel lockdown in exactly integrity mode, requested on the command line
     LOCKDOWN=$(sed -n 's/.*\[\(.*\)\].*/\1/p' /sys/kernel/security/lockdown 2>/dev/null)
-    if [[ $LOCKDOWN == integrity || $LOCKDOWN == confidentiality ]]; then
-        pass "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN}'"
+    # With Secure Boot off the kernel ignores enrolled MOKs, and lockdown refuses modules it can't verify,
+    # so Bazzite's drivers (NVIDIA's included) would stop loading
+    LOCKDOWN_NOTE=""
+    (( SECURE_BOOT )) || LOCKDOWN_NOTE=" Set up Secure Boot first. With Secure Boot off, lockdown stops Bazzite's drivers, like NVIDIA's, from loading."
+    # Handhelds adjust TDP on the fly, so never point them at lockdown
+    (( HANDHELD )) && LOCKDOWN_NOTE=""
+    if [[ $LOCKDOWN == integrity ]] && has_karg lockdown=integrity; then
+        pass "Kernel lockdown integrity mode" "Lockdown mode is 'integrity'"
+    elif [[ $LOCKDOWN == integrity ]]; then
+        fail "Kernel lockdown integrity mode" "Lockdown mode is 'integrity', but EAC needs it set on the kernel command line."
+    elif [[ $LOCKDOWN == confidentiality ]]; then
+        fail "Kernel lockdown integrity mode" "Lockdown mode is 'confidentiality', but EAC needs exactly 'integrity'.${LOCKDOWN_NOTE}"
     elif (( HANDHELD )); then
         fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'."
         printf '       %s\n' "${bold}Note:${normal} Handheld users should hold off on enabling kernel lockdown for now. We're working on a solution."
     else
-        fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'. Run 'rpm-ostree kargs --append-if-missing=lockdown=integrity'"
+        fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'. EAC needs lockdown=integrity on the kernel command line.${LOCKDOWN_NOTE}"
     fi
 
-    # 7. Kexec disabled (no sysctl means the kernel was built without kexec)
-    KEXEC=$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null || echo 1)
-    if [[ $KEXEC == 1 ]]; then
+    # 7. Kexec disabled, requested on the command line. EAC fails if the kernel has no kexec sysctl
+    KEXEC=$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)
+    if [[ -z $KEXEC ]]; then
+        fail "Kexec disabled" "This kernel has no kexec_load_disabled sysctl, which EAC needs to read"
+    elif [[ $KEXEC == 1 ]] && has_karg sysctl.kernel.kexec_load_disabled=1; then
         pass "Kexec disabled"
+    elif [[ $KEXEC == 1 ]]; then
+        fail "Kexec disabled" "Kexec is disabled, but EAC needs it disabled on the kernel command line"
     else
-        fail "Kexec disabled" "Run 'rpm-ostree kargs --append-if-missing=sysctl.kernel.kexec_load_disabled=1'"
+        fail "Kexec disabled" "Kexec is enabled. EAC needs sysctl.kernel.kexec_load_disabled=1 on the kernel command line"
     fi
 
     # 8. BPF LSM active
@@ -311,13 +510,34 @@ check-anticheat:
     elif [[ -z $LSMS ]]; then
         fail "BPF LSM active" "Couldn't read the active LSMs from /sys/kernel/security/lsm"
     else
-        fail "BPF LSM active" "Active LSMs: ${LSMS}. Run 'rpm-ostree kargs --append-if-missing=lsm=${LSMS},bpf'"
+        # lsm= replaces the kernel's whole default list, so only suggest adding bpf to one that's already there
+        LSM_ARGS=()
+        for arg in "${CMDLINE[@]}"; do
+            [[ $arg == lsm=* ]] && LSM_ARGS+=("$arg")
+        done
+        if (( ${#LSM_ARGS[@]} )); then
+            fail "BPF LSM active" "Active LSMs: ${LSMS}. The lsm= kernel argument leaves out bpf"
+        else
+            fail "BPF LSM active" "Active LSMs: ${LSMS}. This kernel leaves bpf out of its default LSMs. Adding an lsm= kernel argument would replace that whole list, so this needs a kernel fix."
+        fi
     fi
 
     echo
     if (( FAILED )); then
         echo "${red}${bold}${FAILED} of $((PASSED + FAILED + SKIPPED)) checks failed.${normal} Fix the items above, then reboot and run this again."
         echo "Kernel argument changes take effect after a reboot."
-        exit 0
+    else
+        echo "${green}${bold}All $((PASSED + FAILED + SKIPPED)) checks passed.${normal} This system meets the EAC Linux v2 requirements."
     fi
-    echo "${green}${bold}All $((PASSED + FAILED + SKIPPED)) checks passed.${normal} This system meets the EAC Linux v2 requirements."
+
+    [[ -n $ACTION ]] && kargs_action
+    # Point at --set-kargs when it has something to set and can run here
+    if [[ -z $(set_kargs_blocker) ]] && plan_kargs --set-kargs && (( ! ${#IOMMU_OFF[@]} )); then
+        if (( ${#KARGS_FIX[@]} )); then
+            echo
+            echo "To set the kernel arguments EAC needs, run ${cyan}${bold}ujust check-anticheat --set-kargs${normal}"
+        elif (( REBOOT_PENDING )); then
+            echo
+            echo "EAC's kernel arguments are set for the next boot. Reboot to apply them."
+        fi
+    fi
