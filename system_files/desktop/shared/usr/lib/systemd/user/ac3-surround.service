@@ -15,7 +15,8 @@ ExecStartPre=/usr/bin/bash -c "for _ in {1..30}; do /usr/bin/pactl info >/dev/nu
 # Keep PipeWire off the HDMI PCM (AC3_CARD is empty when there is nothing to release).
 ExecStartPre=-/bin/sh -c '[ -n "${AC3_CARD}" ] && exec /usr/bin/pactl set-card-profile "${AC3_CARD}" off'
 # Create the 5.1 AC3 sink if it is missing, and make it the default.
-ExecStartPre=/usr/bin/bash -c "if ! /usr/bin/pactl list short sinks | /usr/bin/grep -qE '[[:space:]]TV_AC3[[:space:]]'; then /usr/bin/pactl load-module module-alsa-sink device=a52_safe sink_name=TV_AC3 channels=6 channel_map=front-left,front-right,rear-left,rear-right,front-center,lfe rate=48000 format=s16le sink_properties=device.description=TV_Surround_5.1; fi"
+# No format= on purpose: spa.alsa only accepts the format the a52 PCM reports for its slave.
+ExecStartPre=/usr/bin/bash -c "if ! /usr/bin/pactl list short sinks | /usr/bin/grep -qE '[[:space:]]TV_AC3[[:space:]]'; then /usr/bin/pactl load-module module-alsa-sink device=a52_safe sink_name=TV_AC3 channels=6 channel_map=front-left,front-right,rear-left,rear-right,front-center,lfe rate=48000 sink_properties=device.description=TV_Surround_5.1; fi"
 ExecStartPre=-/usr/bin/pactl set-default-sink TV_AC3
 # Digital silence keeps the encoder from idling, so the receiver does not drop the stream.
 ExecStart=/usr/bin/paplay --raw --format=s16le --rate=48000 --channels=2 --device=TV_AC3 --property=media.role=background --latency-msec=2000 /dev/zero
