@@ -414,6 +414,26 @@ setup-ac3-surround ACTION="":
       fi
     }
 
+    alsa_card_index() {
+      local device="$1"
+      if [[ "${device}" =~ ^hw:([0-9]+)(,|$) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+        return 0
+      fi
+      if [[ "${device}" =~ ^hw:CARD=([A-Za-z0-9_-]+) ]]; then
+        local id="${BASH_REMATCH[1]}"
+        aplay -l 2>/dev/null | sed -n 's/^card \([0-9][0-9]*\): \([^ ]*\) .*/\1 \2/p' |
+          awk -v id="${id}" '$2 == id { print $1; exit }'
+      fi
+    }
+
+    pipewire_card_for_alsa_index() {
+      [[ -z "$1" ]] && return 0
+      pactl -f json list cards 2>/dev/null |
+        jq -r --arg i "$1" '.[] | select((.properties["alsa.card"] // "") == $i) | .name' 2>/dev/null |
+        head -n1 || true
+    }
+
     # Every HDMI/DisplayPort PCM in ALSA: card index, card id, device, pcm name (which includes the display's name).
     hdmi_outputs() {
       aplay -l 2>/dev/null |
@@ -448,7 +468,7 @@ setup-ac3-surround ACTION="":
           return 1
         fi
         SLAVE_PCM="${choice}"
-        SLAVE_CARD=""
+        SLAVE_CARD="$(alsa_card_index "${choice}")"
         return 0
       fi
       for i in "${!slaves[@]}"; do
@@ -529,26 +549,26 @@ setup-ac3-surround ACTION="":
     plan_release() {
       RELEASE_CARD=""
       RELEASE_FROM=""
-      [[ -z "${SLAVE_CARD:-}" ]] && return 0
+      local card_index="${SLAVE_CARD:-$(alsa_card_index "${SLAVE_PCM}")}"
+      [[ -z "${card_index}" ]] && return 0
       local card current
       # Look the card up by its ALSA card index, which works even while its profile is off.
-      card="$(pactl -f json list cards 2>/dev/null | jq -r --arg i "${SLAVE_CARD}" \
-        '.[] | select((.properties["alsa.card"] // "") == $i) | .name' | head -n1)" || true
+      card="$(pipewire_card_for_alsa_index "${card_index}")"
       [[ -z "${card}" ]] && return 0
       current="$(pactl -f json list cards 2>/dev/null | jq -r --arg c "${card}" '.[] | select(.name == $c) | .active_profile // empty')" || true
       [[ -z "${current}" ]] && return 0
       RELEASE_FROM="${current}"
-      # Only a card without any non-HDMI/DP output (a GPU's audio device) can be switched off safely;
-      # on cards shared with speakers, the silence stream wins the device instead.
+      # Only a card whose outputs are all HDMI/DP can be switched off safely; on cards shared with
+      # speakers, the silence stream wins the device instead.
       if [[ "${current}" == "off" ]] || pactl -f json list cards 2>/dev/null |
         jq -e --arg c "${card}" '[.[] | select(.name == $c) | .profiles | keys[]
-          | select(. != "off" and ((test("hdmi|displayport"; "i")) | not))] | length == 0' >/dev/null; then
+          | select((startswith("output:")) and ((test("hdmi|displayport"; "i")) | not))] | length == 0' >/dev/null; then
         RELEASE_CARD="${card}"
       fi
     }
 
     do_enable() {
-      local a52_module="" candidate original_card original_profile legacy input rc
+      local a52_module="" candidate original_card original_profile legacy input rc previous_sink
       for candidate in /usr/lib64/alsa-lib/libasound_module_pcm_a52.so /usr/lib/alsa-lib/libasound_module_pcm_a52.so; do
         [[ -e "${candidate}" ]] && a52_module="${candidate}" && break
       done
@@ -577,6 +597,7 @@ setup-ac3-surround ACTION="":
         fi
       done
 
+      previous_sink="$(pactl get-default-sink 2>/dev/null)"
       mkdir -p "${STATE_DIR}"
       echo "Stopping any existing AC3 surround setup..."
       stop_services
@@ -636,9 +657,18 @@ setup-ac3-surround ACTION="":
 
       # The unit ships with an image update, so make sure the user manager has seen it before enabling.
       systemctl --user daemon-reload
-      if ! systemctl --user enable --now ac3-surround.service; then
+      # A started unit is not enough: if the sink is missing, undo everything.
+      if ! systemctl --user enable --now ac3-surround.service ||
+        ! pactl list short sinks 2>/dev/null | grep -qE '[[:space:]]TV_AC3[[:space:]]'; then
         echo "${red}The AC3 sink could not be started.${normal}"
         echo "Run 'systemctl --user status ac3-surround.service' for details."
+        echo ""
+        echo "${bold}Rolling back${normal}: undoing the changes made so far."
+        do_disable >/dev/null 2>&1 || true
+        if [[ -n "${previous_sink}" ]]; then
+          pactl set-default-sink "${previous_sink}" >/dev/null 2>&1 || true
+        fi
+        echo "AC3 surround is not enabled; your normal audio output is back."
         return 1
       fi
 
@@ -662,7 +692,10 @@ setup-ac3-surround ACTION="":
       done < <(a52_module_indexes)
 
       local card profile legacy
+      # State from an older run may lack original_card; fall back to the other keys.
       card="$(state_get original_card)"
+      [[ -z "${card}" ]] && card="$(state_get AC3_CARD)"
+      [[ -z "${card}" ]] && card="$(pipewire_card_for_alsa_index "$(alsa_card_index "$(state_get slave_pcm)")")"
       profile="$(state_get original_profile)"
       legacy="$(state_get legacy_units)"
 
