@@ -40,12 +40,10 @@ check-anticheat ACTION="":
         return 1
     }
 
-    SYS_VENDOR=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)
-    CHASSIS=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)
-    HANDHELD=0
-    # Bazzite's list of handhelds, plus SMBIOS chassis types 30-32 (tablet, convertible and detachable) for ones it doesn't know yet
-    if /usr/libexec/hwsupport/handheld-hardware &>/dev/null || [[ $SYS_VENDOR == Valve || $CHASSIS =~ ^3[012]$ ]]; then
-        HANDHELD=1
+    RYZENADJ_HANDHELD=0
+    # Devices that need RyzenAdj require special handling.
+    if /usr/libexec/hwsupport/powerstation-hardware &>/dev/null; then
+        RYZENADJ_HANDHELD=1
     fi
 
     SB_STATE=$(mokutil --sb-state 2>&1)
@@ -93,8 +91,8 @@ check-anticheat ACTION="":
     set_kargs_blocker() {
         if /usr/libexec/hwsupport/valve-hardware &>/dev/null; then
             echo "This device's firmware doesn't fully support Secure Boot yet."
-        elif (( HANDHELD )); then
-            echo "Handhelds adjust TDP on the fly, and kernel lockdown can break that."
+        elif /usr/libexec/hwsupport/powerstation-hardware &>/dev/null; then
+            echo "This device needs RyzenAdj for TDP control, and kernel lockdown can break that."
         elif (( ! SECURE_BOOT )); then
             echo "Secure Boot is off, and with it off lockdown stops Bazzite's drivers, like NVIDIA's, from loading. Run 'ujust enroll-secure-boot-key', reboot, enable Secure Boot, then run this again."
         elif [[ -z $TAINTED ]] || (( TAINTED & 8192 )); then
@@ -446,7 +444,7 @@ check-anticheat ACTION="":
     fi
     IOMMU_DEVICE=0
     compgen -G '/sys/class/iommu/*' >/dev/null && IOMMU_DEVICE=1
-    if (( HANDHELD )); then
+    if (( RYZENADJ_HANDHELD )); then
         # The IOMMU kargs aren't needed on handhelds, so only mention it when the IOMMU is off or in passthrough
         if (( ! IOMMU_DEVICE || ${#PASSTHROUGH[@]} || ${#IOMMU_OFF_NOW[@]} || DEFAULT_PASSTHROUGH )); then
             pass "IOMMU enabled, passthrough disabled" "Not required on handheld devices"
@@ -476,17 +474,17 @@ check-anticheat ACTION="":
     # so Bazzite's drivers (NVIDIA's included) would stop loading
     LOCKDOWN_NOTE=""
     (( SECURE_BOOT )) || LOCKDOWN_NOTE=" Set up Secure Boot first. With Secure Boot off, lockdown stops Bazzite's drivers, like NVIDIA's, from loading."
-    # Handhelds adjust TDP on the fly, so never point them at lockdown
-    (( HANDHELD )) && LOCKDOWN_NOTE=""
+    # Some handhelds require RyzenAdj for TDP control, so never point them at lockdown
+    (( RYZENADJ_HANDHELD )) && LOCKDOWN_NOTE=""
     if [[ $LOCKDOWN == integrity ]] && has_karg lockdown=integrity; then
         pass "Kernel lockdown integrity mode" "Lockdown mode is 'integrity'"
     elif [[ $LOCKDOWN == integrity ]]; then
         fail "Kernel lockdown integrity mode" "Lockdown mode is 'integrity', but EAC needs it set on the kernel command line."
     elif [[ $LOCKDOWN == confidentiality ]]; then
         fail "Kernel lockdown integrity mode" "Lockdown mode is 'confidentiality', but EAC needs exactly 'integrity'.${LOCKDOWN_NOTE}"
-    elif (( HANDHELD )); then
+    elif (( RYZENADJ_HANDHELD )); then
         fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'."
-        printf '       %s\n' "${bold}Note:${normal} Handheld users should hold off on enabling kernel lockdown for now. We're working on a solution."
+        printf '       %s\n' "${bold}Note:${normal} Handhelds that need RyzenAdj for TDP control should hold off on enabling kernel lockdown for now. We're working on a solution."
     else
         fail "Kernel lockdown integrity mode" "Lockdown mode is '${LOCKDOWN:-unavailable}'. EAC needs lockdown=integrity on the kernel command line.${LOCKDOWN_NOTE}"
     fi
