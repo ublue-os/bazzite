@@ -4,7 +4,7 @@
 
 Name:           %{packagename}-btrfs
 Version:        {{{ git_dir_version }}}
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Steam Deck Hardware Support Package
 License:        GPLv3
 URL:            https://github.com/ublue-os/bazzite
@@ -26,6 +26,7 @@ Patch10:        cursor-path.patch
 Patch11:        ntfs.patch
 Patch12:        more-time.patch
 Patch13:        supported-hw.patch
+Patch14:        skip-fstab-managed.patch
 
 Requires:       python3
 Requires:       python3-evdev
