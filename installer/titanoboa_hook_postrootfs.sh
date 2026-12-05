@@ -62,7 +62,9 @@ if [[ \$IS_BITLOCKER =~ true ]]; then
     qrencode -o \$DOCS_QR "https://www.wikihow.com/Turn-Off-BitLocker"
     _EXITLOCK=1
     _RETCODE=0
+    _DIALOG_ATTEMPTS=0
     while [[ \$_EXITLOCK -ne 0 ]]; do
+        _DIALOG_ATTEMPTS=\$((_DIALOG_ATTEMPTS + 1))
         run0 --user=liveuser yad \
             --on-top \
             --timeout=10 \
@@ -73,6 +75,15 @@ if [[ \$IS_BITLOCKER =~ true ]]; then
         case \$_RETCODE in
             0) _EXITLOCK=0; ;;
             10) _EXITLOCK=0; pkill liveinst; pkill firefox; exit 0 ;;
+            *)
+                if [[ \$_DIALOG_ATTEMPTS -ge 3 ]]; then
+                    echo "BitLocker warning dialog failed after \$_DIALOG_ATTEMPTS attempts (exit \$_RETCODE); continuing installation." >&2
+                    _EXITLOCK=0
+                else
+                    # Avoid a tight respawn loop when yad cannot open a display.
+                    sleep 2
+                fi
+                ;;
         esac
     done
 fi
