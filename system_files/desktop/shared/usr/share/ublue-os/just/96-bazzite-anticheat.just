@@ -91,7 +91,7 @@ check-anticheat ACTION="":
     set_kargs_blocker() {
         if /usr/libexec/hwsupport/valve-hardware &>/dev/null; then
             echo "This device's firmware doesn't fully support Secure Boot yet."
-        elif /usr/libexec/hwsupport/powerstation-hardware &>/dev/null; then
+        elif (( RYZENADJ_HANDHELD )); then
             echo "This device needs RyzenAdj for TDP control, and kernel lockdown can break that."
         elif (( ! SECURE_BOOT )); then
             echo "Secure Boot is off, and with it off lockdown stops Bazzite's drivers, like NVIDIA's, from loading. Run 'ujust enroll-secure-boot-key', reboot, enable Secure Boot, then run this again."
