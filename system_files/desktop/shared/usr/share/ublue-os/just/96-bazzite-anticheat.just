@@ -58,12 +58,6 @@ check-anticheat ACTION="":
     echo "Requirements: ${REQUIREMENTS_URL}"
     echo
 
-    # Every NVIDIA image (nvidia, nvidia-open, deck-nvidia, dx-nvidia) has nvidia in its name
-    IMAGE_NAME=$(jq -r '."image-name"' /usr/share/ublue-os/image-info.json 2>/dev/null)
-    if [[ $IMAGE_NAME == *nvidia* ]]; then
-        printf '%s[WARN]%s %s\n\n' "${yellow}${bold}" "${normal}" "There are known issues with NVIDIA systems."
-    fi
-
     # --set-kargs and --unset-kargs run every check, then change the kernel arguments for the next boot
     ACTION=${1:-}
     if [[ -n $ACTION && $ACTION != --set-kargs && $ACTION != --unset-kargs ]]; then
