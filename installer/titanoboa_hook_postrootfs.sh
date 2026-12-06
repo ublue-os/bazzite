@@ -7,8 +7,16 @@ source /etc/os-release
 # Remove all versionlocks, in order to avoid dependency issues
 dnf -qy versionlock clear
 
-# Install Anaconda
-dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing firefox anaconda-live libblockdev-{btrfs,lvm,dm} udisks2-btrfs
+PACKAGES=(
+  firefox
+  anaconda-live
+  libblockdev-{btrfs,lvm,dm}
+  udisks2-btrfs
+  # memtest86+ injection for iso.yml
+  yq
+)
+
+dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing "${PACKAGES[@]}"
 
 mkdir -p /var/lib/rpm-state # Needed for Anaconda Web UI
 
