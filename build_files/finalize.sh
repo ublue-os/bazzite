@@ -271,7 +271,7 @@ assign_chunk bazzite-package-management monthly \
     /etc/distrobox/distrobox.ini \
     /etc/dnf/dnf.conf \
     /etc/profile.d/dnf-dummy.sh \
-    /etc/uupd/config.json \
+    /usr/lib/uupd/config.json \
     /usr/bin/{bbrew-helper,bruh,copr,dnf} \
     /usr/libexec/uupd-update \
     /usr/libexec/ogc/os-update \
