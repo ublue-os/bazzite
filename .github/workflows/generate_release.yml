@@ -77,6 +77,9 @@ jobs:
         with:
           name: ${{ steps.generate-release.outputs.title }}
           tag_name: ${{ steps.generate-release.outputs.tag }}
+          # Tag the commit this run built. Without it, GitHub creates new tags
+          # on the default branch HEAD, which is wrong for testing/unstable.
+          target_commitish: ${{ github.sha }}
           body_path: ./changelog.md
           files: |
             packages.json
