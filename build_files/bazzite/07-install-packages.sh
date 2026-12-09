@@ -114,6 +114,16 @@ dnf5 -y install \
     ddcutil \
     libddcutil
 
+# -- Install libdrm-devel --
+# SteamVR loads the unversioned libdrm.so. Get it from libdrm-devel, which
+# owns /usr/lib{,64}/libdrm.so, instead of creating the symlinks by hand:
+# an unowned libdrm.so in the image makes "rpm-ostree install libdrm-devel"
+# fail with "Hardlinking ... to libdrm.so: File exists".
+echo "==> Installing libdrm-devel..."
+dnf5 -y install \
+    libdrm-devel.x86_64 \
+    libdrm-devel.i686
+
 # -- Replace switcheroo-control with cardwire --
 # Swap in cardwire (and its GUI) from the Terra repository.
 echo "==> Installing cardwire from Terra repository..."
