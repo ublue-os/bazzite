@@ -48,7 +48,7 @@ args+=( "--osd-name $CEC_OSD_NAME" )
 function perform_standby {
     if [ "$USE_KERNEL_CEC" = true ]; then
         # Kernel CEC path
-        cec-ctl -d "$CEC_DEVICE" --playback 2>/dev/null || true
+        cec-ctl -d "$CEC_DEVICE" --playback --osd-name "$CEC_OSD_NAME" 2>/dev/null || true
         
         for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --standby 2>/dev/null || \
@@ -69,7 +69,7 @@ function perform_standby {
 function perform_activate {
     if [ "$USE_KERNEL_CEC" = true ]; then
         # Kernel CEC path
-        cec-ctl -d "$CEC_DEVICE" --playback 2>/dev/null || true
+        cec-ctl -d "$CEC_DEVICE" --playback --osd-name "$CEC_OSD_NAME" 2>/dev/null || true
         
         for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --image-view-on 2>/dev/null || \
