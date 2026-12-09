@@ -1,0 +1,13 @@
+# Allow the Steam Deck LCD Bluetooth controller (Realtek, 13d3:3553) to wake
+# the device from sleep (wake-on-Bluetooth).
+# Source: Valve jupiter-hw-support usr/lib/udev/rules.d/80-rtl-wobt.rules
+# https://gitlab.com/evlaV/jupiter-hw-support/-/commit/7c460bc70fd3251576cd8ca8e509d323d61d8c84
+# (reapplied upstream in 7f812f4103b103734a8a98bff4ec5204916877fa).
+# Bazzite adds the DMI check so other hardware with the same module is untouched.
+
+ACTION=="remove", GOTO="rtl_wobt_end"
+ATTR{[dmi/id]product_name}!="Jupiter", GOTO="rtl_wobt_end"
+
+SUBSYSTEM=="usb", ATTR{idVendor}=="13d3", ATTR{idProduct}=="3553", ATTR{power/wakeup}="enabled"
+
+LABEL="rtl_wobt_end"
