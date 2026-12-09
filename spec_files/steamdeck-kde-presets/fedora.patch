@@ -7,4 +7,4 @@ index c4819e1..acb7b0f 100644
  OnlyShowIn=KDE
  Type=Application
 -Exec=ibus-daemon --panel=/usr/lib/kimpanel-ibus-panel
-+Exec=ibus-daemon --panel=/usr/libexec/kimpanel-ibus-panel
++Exec=/usr/libexec/bazzite-ibus-autostart
