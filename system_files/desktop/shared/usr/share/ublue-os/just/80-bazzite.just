@@ -9,6 +9,7 @@ _disable-ntfs-service:
 # Install System Flatpaks (Support for Rebasing)
 _install-system-flatpaks:
     #!/usr/bin/bash
+    source /usr/lib/ujust/ujust.sh
     IMAGE_INFO="/usr/share/ublue-os/image-info.json"
     BASE_IMAGE_NAME=$(jq -r '."base-image-name"' < $IMAGE_INFO)
     if [[ ${BASE_IMAGE_NAME} == 'silverblue' ]]; then
@@ -18,6 +19,31 @@ _install-system-flatpaks:
     fi
     FLATPAK_LIST="$(curl https://raw.githubusercontent.com/ublue-os/bazzite/main/installer/${FLATPAKS} | tr '\n' ' ')"
     flatpak --system -y install --reinstall --or-update ${FLATPAK_LIST}
+    # Fedora Atomic preinstalls some Flatpaks from the Fedora registry that
+    # Bazzite already ships as RPMs and hides in Bazaar. After a rebase they
+    # stay installed as duplicates and no longer update, since Bazzite
+    # disables the "fedora" remote. Only system installs whose origin is
+    # "fedora" are offered for removal; Flathub and user installs are kept.
+    if [[ ${BASE_IMAGE_NAME} == 'kinoite' ]]; then
+        DUPLICATES=(org.kde.krdc)
+    else
+        DUPLICATES=()
+    fi
+    TO_REMOVE=()
+    for app in "${DUPLICATES[@]}"; do
+        if [[ "$(flatpak info --system --show-origin "$app" 2>/dev/null)" == "fedora" ]]; then
+            TO_REMOVE+=("$app")
+        fi
+    done
+    if (( ${#TO_REMOVE[@]} )); then
+        echo "These Fedora Flatpaks duplicate apps that Bazzite ships as system packages:"
+        printf '  %s\n' "${TO_REMOVE[@]}"
+        if ugum confirm "Uninstall these Flatpaks? The system package versions stay installed."; then
+            flatpak --system -y uninstall "${TO_REMOVE[@]}"
+        else
+            echo "Kept. Remove them later with: flatpak --system uninstall ${TO_REMOVE[*]}"
+        fi
+    fi
 
 alias toggle-ssh := ssh
 
