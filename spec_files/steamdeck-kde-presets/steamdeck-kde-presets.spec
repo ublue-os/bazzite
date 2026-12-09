@@ -22,7 +22,7 @@ Patch3:         bazzite_logo.patch
 Patch4:         ublue.patch
 Patch5:         splash.patch
 Patch6:         0001-steam-virtual-keyboard.patch
-Patch6:         vapor-metadata.patch
+Patch7:         vapor-metadata.patch
 
 Requires:       kde-filesystem
 
@@ -68,11 +68,11 @@ rm %{buildroot}%{_sysconfdir}/xdg/kcm-about-distrorc
 rm %{buildroot}%{_sysconfdir}/xdg/kded5rc
 rm %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop/contents/splash/images/deck_logo.svgz
 rm %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vgui.desktop/contents/splash/images/deck_logo.svgz
-rm %{buildroot}%{_sysconfdir}/xdg/autostart/jupiter-plasma-bootstrap.desktop
 rm %{buildroot}%{_bindir}/steamos-setup-kwallet
 rm -rf %{buildroot}%{_prefix}/lib/steamos
 rm -rf %{buildroot}%{_prefix}/lib/systemd
 rm -rf %{buildroot}%{_datadir}/kwalletd
+rm -rf %{buildroot}%{_datadir}/X11
 cp %{SOURCE2} %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop/contents/splash/images/bazzite_logo.svgz
 cp %{SOURCE2} %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vgui.desktop/contents/splash/images/bazzite_logo.svgz
 
