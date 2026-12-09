@@ -102,6 +102,7 @@ dnf5 -y install \
     rocm-clinfo \
     rocm-smi \
     waydroid \
+    python3-pyclip \
     cage \
     wlr-randr \
     bazzite-portal \
