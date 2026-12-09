@@ -43,6 +43,8 @@ install-coolercontrol ACTION="":
     DESKTOP_FILE="$DESKTOP_DIR/org.coolercontrol.CoolerControl.desktop"
     ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
     ICON_FILE="$ICON_DIR/coolercontrol-web.svg"
+    NVAPI_LIB=/usr/lib64/libnvidia-api.so.1
+    MODULES_CONF=/etc/modules-load.d/coolercontrol.conf
 
     get_status_token() {
         if [[ -f "$QUADLET" ]]; then
@@ -88,8 +90,23 @@ install-coolercontrol ACTION="":
         cleanup_layered_coolercontrol
 
         local podman_args="--privileged"
+        local nvapi_volume=""
         if command -v nvidia-smi > /dev/null; then
             podman_args+=" --device=nvidia.com/gpu=all"
+            # The CDI spec doesn't include NvAPI, which CoolerControl needs for
+            # the GPU hotspot temperature.
+            if [[ -e "$NVAPI_LIB" ]]; then
+                nvapi_volume="Volume=$NVAPI_LIB:$NVAPI_LIB:ro"
+            fi
+        fi
+
+        # The native daemon loaded the nct6775 Super I/O driver itself; the
+        # container can't load modules. Load it on the host at boot, but only
+        # on boards where it loads (listing it elsewhere would fail
+        # systemd-modules-load.service).
+        if [[ -d /sys/module/nct6775 ]] || sudo modprobe nct6775 2> /dev/null; then
+            sudo mkdir -p "${MODULES_CONF%/*}"
+            echo nct6775 | sudo tee "$MODULES_CONF" > /dev/null
         fi
 
         sudo podman pull "$IMAGE"
@@ -107,6 +124,7 @@ install-coolercontrol ACTION="":
     Volume=/etc/coolercontrol:/etc/coolercontrol
     Volume=/var/lib/coolercontrol:/var/lib/coolercontrol
     Volume=/etc/localtime:/etc/localtime
+    $nvapi_volume
 
     # make dbus sleep listener work
     Volume=/var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
@@ -152,6 +170,7 @@ install-coolercontrol ACTION="":
             sudo rm -f "$QUADLET"
             sudo systemctl daemon-reload
         fi
+        sudo rm -f "$MODULES_CONF"
         sudo podman rm -f --ignore coolercontrold
         sudo podman image rm --ignore "$IMAGE"
         rm -f "$DESKTOP_FILE" "$DESKTOP_DIR/coolercontrol-web.desktop" "$ICON_FILE"
