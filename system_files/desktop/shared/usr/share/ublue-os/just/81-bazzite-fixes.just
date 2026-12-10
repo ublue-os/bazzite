@@ -420,7 +420,7 @@ steam-icons ACTION="":
     OPTION={{ ACTION }}
     # Function to count and list Steam shortcuts
     list_shortcuts() {
-      if [[ "$1" == "all" ]]; then
+      if [[ -e "$OVERRIDE_FILE" ]]; then
         LAUNCHER_DIR="$HOME/.local/share/applications"
       fi
       STEAM_SHORTCUTS=()
@@ -513,6 +513,8 @@ steam-icons ACTION="":
       exit 0
     elif [ "$OPTION" == "disable" ]; then
       systemctl --user disable --now "$SERVICE_NAME" 2>/dev/null || true
+      rm "$OVERRIDE_FILE" &>/dev/null || true
+      rmdir "${OVERRIDE_FILE%/*}" &>/dev/null || true
       echo -e "${red}${b}Auto-cleanup disabled.${n} Steam game shortcuts will no longer be automatically removed."
       exit 0
     fi
