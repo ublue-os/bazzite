@@ -99,7 +99,17 @@ if [[ -z \$xboot_dev ]]; then
   echo "ERROR: xboot_dev not found"
   exit 1
 fi
-e2label "\$xboot_dev" "bazzite_xboot"
+# e2label only works on ext2/3/4. Users can pick another filesystem for
+# /boot in the storage editor, so skip the relabel instead of failing the install.
+xboot_fstype=\$(findmnt -o FSTYPE --nofsroot --noheadings -f --target /mnt/sysroot/boot)
+case "\$xboot_fstype" in
+  ext2|ext3|ext4)
+    e2label "\$xboot_dev" "bazzite_xboot"
+    ;;
+  *)
+    echo "WARNING: /boot on \$xboot_dev is \$xboot_fstype, not ext2/3/4; skipping relabel"
+    ;;
+esac
 %end
 
 # Open a dialog with the installation logs
