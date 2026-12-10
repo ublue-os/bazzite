@@ -11,3 +11,16 @@ if [ -f /etc/NetworkManager/conf.d/iwd.conf ]; then
   # This file was created by earlier versions of bazzite-hardware-setup, make sure it's removed.
   rm -f /etc/NetworkManager/conf.d/iwd.conf
 fi
+
+if [ ! -x /usr/libexec/iwd ]; then
+  # iwd is no longer shipped. Any other NetworkManager config that still selects it
+  # (for example 00-wifi-backend.conf) leaves Wi-Fi unavailable, so comment that line out.
+  # The line no longer matches afterwards, so this is a no-op on later boots.
+  for conf in /etc/NetworkManager/NetworkManager.conf /etc/NetworkManager/conf.d/*.conf; do
+    [ -f "$conf" ] || continue
+    if grep -qE '^[[:space:]]*wifi\.backend[[:space:]]*=[[:space:]]*iwd[[:space:]]*$' "$conf"; then
+      echo "Disabling wifi.backend=iwd in $conf, iwd is not installed"
+      sed -i -E 's/^[[:space:]]*wifi\.backend[[:space:]]*=[[:space:]]*iwd[[:space:]]*$/# & # disabled by bazzite-iwd-migration, iwd is not installed/' "$conf"
+    fi
+  done
+fi
