@@ -420,7 +420,7 @@ steam-icons ACTION="":
     OPTION={{ ACTION }}
     # Function to count and list Steam shortcuts
     list_shortcuts() {
-      if [[ -e "$OVERRIDE_FILE" ]]; then
+      if [[ "$1" == "all" ]]; then
         LAUNCHER_DIR="$HOME/.local/share/applications"
       fi
       STEAM_SHORTCUTS=()
@@ -431,14 +431,14 @@ steam-icons ACTION="":
       done < <(find "$DESKTOP_DIR" "$LAUNCHER_DIR" -name "*.desktop" -type f 2>/dev/null)
       SHORTCUT_COUNT=${#STEAM_SHORTCUTS[@]}
       if [[ $SHORTCUT_COUNT -eq 0 ]]; then
-        if [[ ! -e "$OVERRIDE_FILE" ]]; then
+        if [[ "$1" != "all" ]]; then
           echo "No Steam game shortcuts found on the Desktop."
         else
           echo "No Steam game shortcuts found on the Desktop and launcher."
         fi
         return 0
       fi
-      if [[ ! -e "$OVERRIDE_FILE" ]]; then
+      if [[ "$1" != "all" ]]; then
           echo -e "${b}Found $SHORTCUT_COUNT Steam game shortcuts on your Desktop:${n}"
         else
           echo -e "${b}Found $SHORTCUT_COUNT Steam game shortcuts on your Desktop and application launcher:${n}"
@@ -464,7 +464,7 @@ steam-icons ACTION="":
       done < <(find "$DESKTOP_DIR" "$LAUNCHER_DIR" -name "*.desktop" -type f 2>/dev/null)
       SHORTCUT_COUNT=${#STEAM_SHORTCUTS[@]}
       if [[ $SHORTCUT_COUNT -eq 0 ]]; then
-        if [[ ! -e "$OVERRIDE_FILE" ]]; then
+        if [[ "$1" != "all" ]]; then
           echo "No Steam game shortcuts found on the Desktop."
         else
           echo "No Steam game shortcuts found on the Desktop and launcher."
