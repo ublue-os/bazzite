@@ -60,7 +60,7 @@ install-amethyst-mod-manager ACTION="":
         flatpak remote-add --if-not-exists --user modmanager-origin https://chrisdkn.github.io/Amethyst-Mod-Manager/amethyst.flatpakrepo
         flatpak install -y --user modmanager-origin io.github.Amethyst.ModManager/x86_64/stable
     }
-    
+
     install_amm_beta() {
         echo "Installing Amethyst Mod Manager (Beta)..."
         flatpak remote-add --if-not-exists --user modmanager-origin https://chrisdkn.github.io/Amethyst-Mod-Manager/amethyst.flatpakrepo
