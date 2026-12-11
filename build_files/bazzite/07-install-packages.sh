@@ -35,6 +35,7 @@ dnf5 -y install \
     lato-fonts \
     fira-code-fonts \
     python3-pip \
+    python3-tkinter \
     libadwaita \
     bees \
     xwininfo \
@@ -102,6 +103,7 @@ dnf5 -y install \
     rocm-clinfo \
     rocm-smi \
     waydroid \
+    python3-pyclip \
     cage \
     wlr-randr \
     bazzite-portal \
