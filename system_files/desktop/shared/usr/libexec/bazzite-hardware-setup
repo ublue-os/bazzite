@@ -279,6 +279,27 @@ EOF
   fi
 fi
 
+# AMD BC-250 (Cyan Skillfish, gfx1013) FIX
+# ROCm does not support gfx1013. Loading the ROCm OpenCL ICD (for example by
+# running clinfo) hangs the GPU and freezes the system. Disable the ICD once.
+# Users can rename the file back; the fixup marker keeps later runs from
+# disabling it again.
+BC250_ICD="/etc/OpenCL/vendors/amdocl64.icd"
+BC250_FIXUP="/etc/bazzite/fixups/bc250_rocm_opencl_disabled"
+if [[ ! -f "$BC250_FIXUP" ]]; then
+  for pci_dev in /sys/bus/pci/devices/*; do
+    if [[ "$(cat "$pci_dev/vendor" 2>/dev/null)" == "0x1002" && \
+        "$(cat "$pci_dev/device" 2>/dev/null)" == "0x13fe" ]]; then
+      if [[ -f "$BC250_ICD" ]]; then
+        echo "AMD BC-250 detected, disabling the ROCm OpenCL ICD"
+        mv -f "$BC250_ICD" "$BC250_ICD.disabled"
+      fi
+      touch "$BC250_FIXUP"
+      break
+    fi
+  done
+fi
+
 # WAYDROID FIX
 if [[ -f "/var/lib/waydroid/lxc/waydroid/config" ]]; then
   echo "Removing unneeded apparmor entry from Waydroid LXC"
