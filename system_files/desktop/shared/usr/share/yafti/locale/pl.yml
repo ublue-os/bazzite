@@ -35,6 +35,18 @@ actions:
   "reddit":
     title: "Dołącz do oficjalnej społeczności na Reddicie"
     description: "Rozpocznij dyskusję, zadaj pytanie lub pochwal się swoją konfiguracją Bazzite!"
+  "amethyst-mod-manager":
+    title: "Amethyst Mod Manager"
+    description: "Zaawansowany menedżer modów w stylu MO2, obsługujący wiele gier."
+    options:
+      "install":
+        label: "Zainstaluj Amethyst Mod Manager"
+      "install-beta":
+        label: "Zainstaluj AMM (beta)"
+      "add-to-steam":
+        label: "Dodaj AMM do Steam i udostępnij w trybie gry"
+      "uninstall":
+        label: "Odinstaluj AMM i usuń jego repozytorium Flatpak"
   "android-platform-tools":
     title: "Android Platform Tools"
     description: "Narzędzia wiersza poleceń do komunikacji z systemem Android — instalowane przez Brew."
