@@ -39,7 +39,7 @@ setup-decky ACTION="":
         echo "Making a /home/deck symlink to fix plugins that do not use environment variables."
         sudo ln -sf "$HOME" /home/deck
       fi
-      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh | sh
+      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh | sudo sh
       sudo chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
     }
     install_prerelease() {
@@ -48,7 +48,7 @@ setup-decky ACTION="":
         echo "Making a /home/deck symlink to fix plugins that do not use environment variables."
         sudo ln -sf "$HOME" /home/deck
       fi
-      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_prerelease.sh | sh
+      curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_prerelease.sh | sudo sh -s -- pre
       sudo chcon -R -t bin_t $HOME/homebrew/services/PluginLoader
     }
     uninstall() {
