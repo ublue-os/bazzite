@@ -43,31 +43,12 @@ check-bios:
         (( LB_SIZE > 0 ))
     }
 
-    # Walk the PCIe extended config space for the Resizable BAR capability (ID 0x0015).
-    # Returns 0 if found, 1 if not present, 2 if the config space can't be read.
-    find_rebar_cap() {
-        local cfg="$1/config" hex off cap b2 b3 next i
-        [[ -r "$cfg" ]] || return 2
-        hex=$(od -An -v -tx1 "$cfg" 2>/dev/null | tr -d ' \n') || return 2
-        # Need the standard 256 bytes plus at least one extended header to say anything
-        (( ${#hex} < 520 )) && return 2
-        off=$(( 0x100 ))
-        for (( i = 0; i < 64; i++ )); do
-            (( off < 0x100 )) && return 1
-            (( off * 2 + 8 > ${#hex} )) && return 2
-            cap=$(( 16#${hex:$(( off * 2 + 2 )):2}${hex:$(( off * 2 )):2} ))
-            b2=$(( 16#${hex:$(( off * 2 + 4 )):2} ))
-            b3=$(( 16#${hex:$(( off * 2 + 6 )):2} ))
-            if (( cap == 0x0015 )); then
-                return 0
-            fi
-            next=$(( (b3 << 4) | (b2 >> 4) ))
-            (( next == 0 )) && return 1
-            # Next Capability Offset is absolute; guard against malformed chains
-            (( next < 0x100 || (next % 4) != 0 )) && return 1
-            off=$next
-        done
-        return 1
+    # Whether a device exposes the Resizable BAR capability. The kernel only creates
+    # world-readable resourceN_resize files for BARs that have this capability, so this
+    # works for unprivileged users too. (Reading the PCI config space directly would not:
+    # without CAP_SYS_ADMIN the kernel only returns its first 64 bytes.)
+    has_rebar_cap() {
+        compgen -G "$1/resource[0-5]_resize" >/dev/null
     }
 
     human_size() {
@@ -94,6 +75,7 @@ check-bios:
     done
 
     # 1. ReBAR (Resizable BAR): a GPU with ReBAR on exposes a BAR as large as its VRAM
+    REBAR_CAP_PRESENT=0
     if (( ${#GPU_DIRS[@]} == 0 )); then
         skip "ReBAR (Resizable BAR)" "No VGA or 3D controller found"
     else
@@ -116,20 +98,12 @@ check-bios:
             if (( LB_SIZE >= 1073741824 )); then
                 REBAR_ENABLED=1
                 REBAR_DETAILS+=("$addr: enabled, VRAM BAR is $(human_size "$LB_SIZE")")
+            elif has_rebar_cap "$d"; then
+                REBAR_CAP_PRESENT=1
+                REBAR_FIXABLE=1
+                REBAR_DETAILS+=("$addr: supported but not enabled")
             else
-                find_rebar_cap "$d"
-                case $? in
-                    0)
-                        REBAR_FIXABLE=1
-                        REBAR_DETAILS+=("$addr: supported but not enabled")
-                        ;;
-                    1)
-                        REBAR_DETAILS+=("$addr: not supported")
-                        ;;
-                    2)
-                        REBAR_DETAILS+=("$addr: unknown (config space unreadable)")
-                        ;;
-                esac
+                REBAR_DETAILS+=("$addr: not supported")
             fi
         done
         DETAIL=$(printf '%s; ' "${REBAR_DETAILS[@]}")
@@ -143,7 +117,9 @@ check-bios:
         fi
     fi
 
-    # 2. Above 4G decoding: required for ReBAR, observable as any BAR assigned above 4G
+    # 2. Above 4G decoding: required for ReBAR, observable as any BAR assigned above 4G.
+    # Only fail when a ReBAR-capable GPU would need it; on systems with nothing mapped high
+    # (iGPU-only, or GPUs without ReBAR) BAR placement alone can't prove it's disabled.
     ABOVE4G_DEV=""
     for d in /sys/bus/pci/devices/*; do
         [[ -r "$d/resource" ]] || continue
@@ -156,8 +132,10 @@ check-bios:
     done
     if [[ -n "$ABOVE4G_DEV" ]]; then
         pass "Above 4G decoding" "64-bit BARs are assigned above the 4G boundary (e.g. $ABOVE4G_DEV)"
+    elif (( REBAR_CAP_PRESENT )); then
+        fail "Above 4G decoding" "A GPU supports ReBAR, but no BARs are assigned above the 4G boundary. Enable 'Above 4G Decoding' in your BIOS; it's required for ReBAR."
     else
-        fail "Above 4G decoding" "No BARs are assigned above the 4G boundary. Enable 'Above 4G Decoding' in your BIOS; it's required for ReBAR."
+        skip "Above 4G decoding" "Nothing is mapped above the 4G boundary and no ReBAR-capable GPU was found, so this can't be determined from BAR placement."
     fi
 
     # 3. UEFI boot mode (CSM off)
@@ -189,14 +167,29 @@ check-bios:
     fi
 
     # 6. SMT (Hyper-Threading): informational, some games run better with it off
-    SMT_ACTIVE=$(cat /sys/devices/system/cpu/smt/active 2>/dev/null)
-    if [[ -z "$SMT_ACTIVE" ]]; then
-        skip "SMT (Hyper-Threading)" "Could not read the SMT state"
-    elif (( SMT_ACTIVE == 1 )); then
-        pass "SMT (Hyper-Threading)" "SMT is enabled"
-    else
-        skip "SMT (Hyper-Threading)" "SMT is disabled. This is a valid choice, some games run better with it off, but most benefit from it being on."
-    fi
+    SMT_CONTROL=$(cat /sys/devices/system/cpu/smt/control 2>/dev/null)
+    case "$SMT_CONTROL" in
+        notsupported)
+            skip "SMT (Hyper-Threading)" "This CPU doesn't support SMT"
+            ;;
+        on)
+            pass "SMT (Hyper-Threading)" "SMT is enabled"
+            ;;
+        off|forceoff)
+            skip "SMT (Hyper-Threading)" "SMT is disabled. This is a valid choice, some games run better with it off, but most benefit from it being on."
+            ;;
+        *)
+            # smt/control unreadable; fall back to smt/active
+            SMT_ACTIVE=$(cat /sys/devices/system/cpu/smt/active 2>/dev/null)
+            if [[ -z "$SMT_ACTIVE" ]]; then
+                skip "SMT (Hyper-Threading)" "Could not read the SMT state"
+            elif (( SMT_ACTIVE == 1 )); then
+                pass "SMT (Hyper-Threading)" "SMT is enabled"
+            else
+                skip "SMT (Hyper-Threading)" "SMT is disabled. This is a valid choice, some games run better with it off, but most benefit from it being on."
+            fi
+            ;;
+    esac
 
     echo
     TOTAL=$((PASSED + FAILED + SKIPPED))
