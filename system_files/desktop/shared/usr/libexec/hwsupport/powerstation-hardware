@@ -12,6 +12,11 @@ BOARD_VENDOR="$(cat "$DMI/board_vendor" 2>/dev/null)"
 sys_vendor_lc="${SYS_VENDOR,,}"
 board_vendor_lc="${BOARD_VENDOR,,}"
 
+# Acer Predator Atlas 8
+if [[ "$sys_vendor_lc" == "acer" && "$PRODUCT_NAME" == "Predator PA08-I51" ]]; then
+	exit 0
+fi
+
 # AOKZOE
 if [[ "$PRODUCT_NAME" == *AOKZOE* ]]; then
 	exit 0
