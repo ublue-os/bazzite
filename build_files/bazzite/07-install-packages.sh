@@ -172,7 +172,11 @@ sed -i~ -E \
     /usr/lib/waydroid/data/scripts/waydroid-net.sh
 
 # Match the literal runtime variable in the launcher.
-# shellcheck disable=SC2016
-sed -i \
-    's/ --xdg-runtime=\\"${XDG_RUNTIME_DIR}\\"//g' \
-    /usr/bin/btrfs-assistant-launcher
+# btrfs-assistant 3.x runs the GUI as the user and no longer ships the
+# pkexec launcher, so only patch it when it exists.
+if [[ -f /usr/bin/btrfs-assistant-launcher ]]; then
+    # shellcheck disable=SC2016
+    sed -i \
+        's/ --xdg-runtime=\\"${XDG_RUNTIME_DIR}\\"//g' \
+        /usr/bin/btrfs-assistant-launcher
+fi
