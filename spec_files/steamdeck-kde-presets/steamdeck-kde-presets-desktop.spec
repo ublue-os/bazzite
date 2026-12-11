@@ -50,6 +50,11 @@ cp usr/bin/steamos-add-to-steam %{buildroot}%{_bindir}/steamos-add-to-steam
 mv %{buildroot}%{_datadir}/icons/hicolor/scalable/places/distributor-logo-steamdeck.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck.svg
 cp %{SOURCE2} %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck-le.svg
 cp %{SOURCE4} %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/plasmarc
+# Let the Vapor Plasma style follow the system color scheme so it picks up
+# accent colors (including "accent color from wallpaper"). The bundled colors
+# file pins Plasma to fixed colors; it matches Vapor.colors, so nothing changes
+# for users who keep the default accent.
+rm %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/colors
 rm -rf %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
 mv %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.deck.desktop %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
 # Remove unneeded files
