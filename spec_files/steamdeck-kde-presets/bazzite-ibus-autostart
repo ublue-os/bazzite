@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+#
+# Start IBus for Desktop Mode (the Steam on-screen keyboard uses it for CJK
+# input), unless KWin already runs IBus as its Wayland input method.
+#
+# When "IBus Wayland" is selected under System Settings > Keyboard >
+# Virtual Keyboard, KWin starts ibus-ui-gtk3, which runs its own ibus-daemon.
+# A second ibus-daemon with kimpanel-ibus-panel takes over
+# org.freedesktop.IBus.Panel and ibus-ui-gtk3 exits, which leaves Wayland
+# apps without IBus input.
+
+input_method=""
+if command -v kreadconfig6 >/dev/null 2>&1; then
+    input_method=$(kreadconfig6 --file kwinrc --group Wayland --key InputMethod 2>/dev/null)
+fi
+
+case "${input_method}" in
+    *org.freedesktop.IBus.Panel.Wayland*)
+        exit 0
+        ;;
+esac
+
+exec ibus-daemon --panel=/usr/libexec/kimpanel-ibus-panel "$@"
