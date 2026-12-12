@@ -6,7 +6,7 @@ IMAGE_BRANCH=$(jq -r '."image-branch"' < $IMAGE_INFO)
 FEDORA_VERSION=$(jq -r '."fedora-version"' < $IMAGE_INFO)
 
 # SCRIPT VERSION
-HWS_VER=92
+HWS_VER=93
 HWS_VER_FILE="/etc/bazzite/hws_version"
 HWS_VER_RAN=$(cat $HWS_VER_FILE)
 
@@ -143,11 +143,14 @@ fi
 
 if [[ $IMAGE_NAME =~ "deck" ]]; then
   if /usr/libexec/hwsupport/handheld-hardware || /usr/libexec/hwsupport/powerstation-htpc-hardware; then
-    echo "TDP-controlled hardware detected, masking PPD"
+    echo "TDP-controlled hardware detected, masking PPD and thermald"
     systemctl stop tuned-ppd.service
     systemctl mask tuned-ppd.service
     systemctl stop tuned.service
     systemctl mask tuned.service
+    # thermald --adaptive writes the Intel RAPL power limits that the TDP controls set
+    systemctl stop thermald.service
+    systemctl mask thermald.service
     if /usr/libexec/hwsupport/valve-hardware; then
       echo "Valve handheld detected, masking powerstation and inputplumber, enabling fan control and vpower".
       systemctl stop powerstation.service
@@ -192,9 +195,10 @@ if [[ $IMAGE_NAME =~ "deck" ]]; then
       systemctl mask rainshadow-cec-inputattach@.service
     fi
   else
-    echo "Non-handheld hardware detected, unmasking PPD and masking powerstation".
+    echo "Non-handheld hardware detected, unmasking PPD and thermald, masking powerstation".
     systemctl unmask tuned.service
     systemctl unmask tuned-ppd.service
+    systemctl unmask thermald.service
     systemctl unmask inputplumber.service
     systemctl enable --now inputplumber.service
     systemctl stop powerstation.service
