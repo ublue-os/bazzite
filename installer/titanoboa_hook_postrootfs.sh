@@ -131,6 +131,8 @@ bootloader --append "rootflags=compress=zstd:1"
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %include /usr/share/anaconda/post-scripts/secureboot-docs.ks
+# Must run last because set-kargs writes a new bootversion.
+%include /usr/share/anaconda/post-scripts/set-vconsole-keymap.ks
 
 EOF
 
