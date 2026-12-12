@@ -182,6 +182,7 @@ systemctl enable dmemcg-booster-system.service
 systemctl --global enable dmemcg-booster-user.service
 systemctl enable cardwired.service
 systemctl enable bluetooth.service
+systemctl enable bazzite-wifi-sleep-workaround.service
 
 # -- Download DXVK example config --
 echo "==> Downloading DXVK example config..."

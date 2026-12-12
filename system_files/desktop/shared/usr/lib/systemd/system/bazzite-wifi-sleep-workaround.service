@@ -1,0 +1,15 @@
+[Unit]
+Description=Unload/reload the Wi-Fi card around sleep on devices where it does not survive suspend
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/usr/libexec/bazzite-wifi-sleep-workaround check
+ExecStart=/usr/libexec/bazzite-wifi-sleep-workaround pre
+ExecStop=/usr/libexec/bazzite-wifi-sleep-workaround post
+TimeoutStopSec=60
+
+[Install]
+WantedBy=sleep.target
