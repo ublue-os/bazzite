@@ -123,7 +123,9 @@ bootc --source-imgref=containers-storage:$imageref:$imagetag --target-imgref=$im
 # https://bugzilla.redhat.com/show_bug.cgi?id=2332319
 bootloader --append "rootflags=compress=zstd:1"
 
+# TODO: remove this once https://github.com/rhinstaller/anaconda/releases/tag/anaconda-40.22.3.59 makes it to fedora silverblue/kinoite
 %include /usr/share/anaconda/post-scripts/set-user-home.ks
+
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks

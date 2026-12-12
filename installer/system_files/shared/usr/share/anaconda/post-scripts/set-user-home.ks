@@ -1,4 +1,5 @@
 %post --erroronfail --log=/tmp/anacoda_custom_logs/set-user-home.log
+# TODO: remove this once https://github.com/rhinstaller/anaconda/releases/tag/anaconda-40.22.3.59 makes it to fedora silverblue/kinoite
 set -eu
 
 users=$(awk -F: '$3 == 1000 { print $1 }' /etc/passwd)
