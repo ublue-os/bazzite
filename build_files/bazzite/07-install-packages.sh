@@ -17,6 +17,11 @@ dnf5 -y install \
 # -- Install core packages --
 # Install the main set of packages required for the Bazzite image.
 echo "==> Installing core packages..."
+portal_package="bazzite-portal"
+case "${IMAGE_BRANCH}" in
+    testing|unstable) portal_package="bazzite-portal-nightly" ;;
+esac
+
 dnf5 -y install \
     scx-scheds \
     scx-tools \
@@ -106,7 +111,7 @@ dnf5 -y install \
     python3-pyclip \
     cage \
     wlr-randr \
-    bazzite-portal \
+    "${portal_package}" \
     kernel-tools \
     ls-iommu \
     sbsigntools \

@@ -19,6 +19,9 @@ mkdir -p "$BAZZITE_CONFIG_DIR"
 
 # SCRIPT VERSION
 USER_SETUP_VER=58
+if [[ -x /usr/libexec/bazzite-portal-migrate ]]; then
+  USER_SETUP_VER=59
+fi
 USER_SETUP_VER_FILE="$BAZZITE_CONFIG_DIR/version"
 USER_SETUP_FEDORA_VER_FILE="$BAZZITE_CONFIG_DIR/fedora_version"
 USER_SETUP_IMAGE_VER_FILE=$BAZZITE_CONFIG_DIR/image_name""
@@ -45,6 +48,10 @@ fi
 
 # Handle privileged tasks
 pkexec /usr/libexec/bazzite-privileged-user-setup "$USER"
+
+if [[ -x /usr/libexec/bazzite-portal-migrate ]]; then
+  /usr/libexec/bazzite-portal-migrate "$BASE_IMAGE_NAME" || exit 1
+fi
 
 if [[ $BASE_IMAGE_NAME =~ "kinoite" ]]; then
   echo 'Running setup for Kinoite'
