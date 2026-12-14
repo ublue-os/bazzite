@@ -22,7 +22,7 @@ Patch3:         bazzite_logo.patch
 Patch4:         ublue.patch
 Patch5:         splash.patch
 Patch6:         0001-steam-virtual-keyboard.patch
-Patch6:         vapor-metadata.patch
+Patch7:         vapor-metadata.patch
 
 Requires:       kde-filesystem
 
