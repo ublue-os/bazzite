@@ -21,7 +21,7 @@ dnf5 -y install \
     steamdeck-gnome-presets \
     gnome-shell-extension-user-theme \
     gnome-shell-extension-gsconnect \
-    gnome-search-yafti \
+    gnome-search-yafti-1.0.0 \
     rom-properties-gtk4 \
     ibus-mozc \
     openssh-askpass \
