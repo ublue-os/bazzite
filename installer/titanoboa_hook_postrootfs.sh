@@ -51,7 +51,7 @@ mkdir -p /tmp/anacoda_custom_logs
 %end
 
 # Check if there is a BitLocker partition and warn the user
-%include /usr/share/anaconda/pre-scripts/detect-bitlocker.ks
+%ksappend /usr/share/anaconda/pre-scripts/detect-bitlocker.ks
 
 # Remove the efi dir, must match efi_dir from the profile config
 %pre-install --erroronfail
