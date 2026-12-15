@@ -1,0 +1,2 @@
+# Allow the Pulse-Eight's HID interface to wake the host on CEC power-on or Set Stream Path.
+SUBSYSTEM=="usb", ATTR{idVendor}=="2548", ATTR{idProduct}=="100[12]", ATTR{power/wakeup}="enabled"
