@@ -114,7 +114,8 @@ dnf5 -y install \
     cicpoffs \
     openssl3-libs \
     ddcutil \
-    libddcutil
+    libddcutil \
+    toolbox
 
 # -- Replace switcheroo-control with cardwire --
 # Swap in cardwire (and its GUI) from the Terra repository.
