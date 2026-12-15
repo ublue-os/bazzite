@@ -106,7 +106,7 @@ dnf5 -y install \
     python3-pyclip \
     cage \
     wlr-randr \
-    bazzite-portal-nightly \
+    bazzite-portal \
     kernel-tools \
     ls-iommu \
     sbsigntools \
