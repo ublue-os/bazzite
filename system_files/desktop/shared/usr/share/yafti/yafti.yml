@@ -730,7 +730,7 @@ screens:
           - id: "disable"
             label: "Disable Autoupgrading DLSS"
             script: "ujust global-dlss disable"
-        - id: "global-fsr4"
+      - id: "global-fsr4"
         title: "Configure FSR 4 Upscaling"
         description: "Set up FSR 4 upscaling for compatible Proton games. Install FSR 4.1.2 from an AMD driver download, managed through proton with launch options, or choose a model for your graphics hardware. Configure frame generation separately for each game."
         default: false
