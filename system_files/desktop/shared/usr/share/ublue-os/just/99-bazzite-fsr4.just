@@ -9,7 +9,7 @@ alias toggle-global-fsr4-rdna3 := global-fsr4-rdna3
 [group("gaming")]
 global-fsr4 ACTION="" VALUE="":
     #!/usr/bin/bash
-    set -- {{quote(ACTION)}} {{quote(VALUE)}}
+    set -- {{ quote(ACTION) }} {{ quote(VALUE) }}
     # Manage a user-supplied AMD FSR provider and global Proton upscaling options.
     set -euo pipefail
 
