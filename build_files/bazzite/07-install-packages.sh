@@ -76,6 +76,7 @@ dnf5 -y install \
     rar \
     libxcrypt-compat \
     vulkan-tools \
+    vulkan-low-latency-layer \
     game-devices-udev \
     openrgb-udev-rules \
     xwiimote-ng \
