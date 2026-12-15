@@ -81,6 +81,28 @@ dnf install -y grub2-efi-x64-cdboot
 mkdir -p /boot/efi
 cp -av /usr/lib/efi/*/*/EFI /boot/efi/
 
+# Copy in the iso config for image-builder
+mkdir -p /usr/lib/bootc-image-builder
+cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
+
+if [[ $(arch) == "x86_64" ]]; then
+  dnf -y install memtest86+
+  cp -av "/usr/lib64/memtest86+/memtest86+x64.efi" /boot/efi/EFI/BOOT
+  # we don't need it
+  rm /boot/memtest86+x64.bin
+  yq -i '
+    .grub2.entries += [
+      {
+        "name": "Memory Test (memtest86+) (Turn off Secure Boot in BIOS/UEFI Firmware Settings)",
+        "linux": "/EFI/BOOT/memtest86+x64.efi"
+      }
+    ] | (.grub2.entries[].name, .grub2.entries[].linux) style="double"
+  ' /usr/lib/bootc-image-builder/iso.yaml
+fi
+
+# debug remove me
+cat /usr/lib/bootc-image-builder/iso.yaml
+
 # Remove fallback efi
 cp -v /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi # NOTE: remove this line if breaks bootloader
 
@@ -127,10 +149,6 @@ systemctl enable var-lib-flatpak.mount
 # systemd-tmpfiles fails to label the install target when /mnt is a symlink
 rm /mnt
 mkdir /mnt
-
-# Copy in the iso config for image-builder
-mkdir -p /usr/lib/bootc-image-builder
-cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
 
 # Clean up dnf cache to save space
 dnf clean all

@@ -6,7 +6,7 @@ IMAGE_BRANCH=$(jq -r '."image-branch"' < $IMAGE_INFO)
 FEDORA_VERSION=$(jq -r '."fedora-version"' < $IMAGE_INFO)
 
 # SCRIPT VERSION
-HWS_VER=91
+HWS_VER=93
 HWS_VER_FILE="/etc/bazzite/hws_version"
 HWS_VER_RAN=$(cat $HWS_VER_FILE)
 
@@ -76,10 +76,11 @@ if [[ $IMAGE_NAME =~ "deck" && ":AOKZOE A1 AR07:" =~ ":$SYS_ID:" ]]; then
   fi
 fi
 
-# OneXFly F1 uses a portrait-native panel mounted in landscape. Wait for
-# amdgpu, which understands the connector orientation, before starting
-# Plymouth to avoid a portrait simpledrm splash and early console output.
-if [[ ":ONEXPLAYER F1:ONEXPLAYER F1 EVA-01:" =~ ":$SYS_ID:" ]]; then
+# OneXFly F1 and F1 Pro use a portrait-native panel mounted in landscape.
+# Wait for amdgpu, which understands the connector orientation, before
+# starting Plymouth to avoid a portrait simpledrm splash and early console
+# output.
+if [[ ":ONEXPLAYER F1:ONEXPLAYER F1 EVA-01:ONEXPLAYER F1Pro:" =~ ":$SYS_ID:" ]]; then
   NEEDED_KARGS+=("--append-if-missing=video=eDP-1:panel_orientation=left_side_up")
   NEEDED_KARGS+=("--append-if-missing=plymouth.use-simpledrm=0")
   NEEDED_KARGS+=("--append-if-missing=loglevel=0")
@@ -142,11 +143,14 @@ fi
 
 if [[ $IMAGE_NAME =~ "deck" ]]; then
   if /usr/libexec/hwsupport/handheld-hardware || /usr/libexec/hwsupport/powerstation-htpc-hardware; then
-    echo "TDP-controlled hardware detected, masking PPD"
+    echo "TDP-controlled hardware detected, masking PPD and thermald"
     systemctl stop tuned-ppd.service
     systemctl mask tuned-ppd.service
     systemctl stop tuned.service
     systemctl mask tuned.service
+    # thermald --adaptive writes the Intel RAPL power limits that the TDP controls set
+    systemctl stop thermald.service
+    systemctl mask thermald.service
     if /usr/libexec/hwsupport/valve-hardware; then
       echo "Valve handheld detected, masking powerstation and inputplumber, enabling fan control and vpower".
       systemctl stop powerstation.service
@@ -191,9 +195,10 @@ if [[ $IMAGE_NAME =~ "deck" ]]; then
       systemctl mask rainshadow-cec-inputattach@.service
     fi
   else
-    echo "Non-handheld hardware detected, unmasking PPD and masking powerstation".
+    echo "Non-handheld hardware detected, unmasking PPD and thermald, masking powerstation".
     systemctl unmask tuned.service
     systemctl unmask tuned-ppd.service
+    systemctl unmask thermald.service
     systemctl unmask inputplumber.service
     systemctl enable --now inputplumber.service
     systemctl stop powerstation.service
@@ -276,6 +281,27 @@ EOF
       surface_kbd
 EOF
   fi
+fi
+
+# AMD BC-250 (Cyan Skillfish, gfx1013) FIX
+# ROCm does not support gfx1013. Loading the ROCm OpenCL ICD (for example by
+# running clinfo) hangs the GPU and freezes the system. Disable the ICD once.
+# Users can rename the file back; the fixup marker keeps later runs from
+# disabling it again.
+BC250_ICD="/etc/OpenCL/vendors/amdocl64.icd"
+BC250_FIXUP="/etc/bazzite/fixups/bc250_rocm_opencl_disabled"
+if [[ ! -f "$BC250_FIXUP" ]]; then
+  for pci_dev in /sys/bus/pci/devices/*; do
+    if [[ "$(cat "$pci_dev/vendor" 2>/dev/null)" == "0x1002" && \
+        "$(cat "$pci_dev/device" 2>/dev/null)" == "0x13fe" ]]; then
+      if [[ -f "$BC250_ICD" ]]; then
+        echo "AMD BC-250 detected, disabling the ROCm OpenCL ICD"
+        mv -f "$BC250_ICD" "$BC250_ICD.disabled"
+      fi
+      touch "$BC250_FIXUP"
+      break
+    fi
+  done
 fi
 
 # WAYDROID FIX

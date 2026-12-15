@@ -30,7 +30,7 @@
       - [Fitur dari Fedora Linux (Kinoite \& Silverblue)](#fitur-dari-fedora-linux-kinoite--silverblue)
   - [Alasan](#alasan)
   - [Pameran](#pameran)
-  - [Dokumentasi \& Buletin](#dokumentasi--buletin)
+  - [Dokumentasi](#dokumentasi)
   - [Verifikasi](#verifikasi)
   - [Secure Boot](#secure-boot)
   - [Metrik Kontribusi](#metrik-kontribusi)
@@ -62,7 +62,7 @@ Bazzite dibentuk dari [ublue-os/main](https://github.com/ublue-os/main) and [ubl
 - Pra-install [Input Remapper](https://github.com/sezanzeb/input-remapper) dan diaktifkan secara bawaan. <sub><sup>(Dinonaktifkan secara bawaan di varian Deck tapi tersedia dan dapat diaktifkan dengan `ujust _restore-input-remapper`)</sup></sub>
 - Portal Bazzite menyediakan cara mudah untuk menginstall berbagai macam aplikasi dan oprekan, termasuk menginstall [LACT](https://github.com/ilya-zlobintsev/LACT) dan [GreenWithEnvy](https://gitlab.com/leinardi/gwe).
 - Manajemen paket [Brew](https://brew.sh/) tersedia secara optional dan dapat diinstall dengan Portal Bazzite.
-- Pra-install [Waydroid](https://waydro.id/) untuk menjalankan aplikasi Android. Dapat diatur dengan mengikuti [panduan cepat](https://universal-blue.discourse.group/docs?topic=32).
+- Pra-install [Waydroid](https://waydro.id/) untuk menjalankan aplikasi Android. Dapat diatur dengan mengikuti [panduan cepat](https://docs.bazzite.gg/Installing_and_Managing_Software/Waydroid_Setup_Guide/).
 - Mengatur aplikasi dengan [Flatseal](https://github.com/tchx84/Flatseal), [Warehouse](https://github.com/flattool/warehouse), dan [Gear Lever](https://github.com/mijorus/gearlever).
 - [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) driver i2c-piix4 dan i2c-nct6775 untuk mengatur RGB di beberapa jenis motherboard.
 - Disediakan secara bawaan driver [OpenRazer](https://openrazer.github.io), Pilih OpenRazer di portal bazzite atau jalankan perintah `ujust install-openrazer` diterminal untuk menggunakannya.
@@ -81,7 +81,7 @@ Varian umum yang tersedia sebagai `bazzite`, cocok untuk komputer desktop.
 - Pembaruan otomatis untuk Sistem Operasi,Flatpak, dan lainnya - didukung oleh [uupd](https://github.com/ublue-os/uupd).
 
 > [!IMPORTANT]
-> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://universal-blue.discourse.group/docs?topic=30).**
+> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://docs.bazzite.gg/General/Installation_Guide/).**
 
 Jika anda telah menggunakan image dari Universal Blue anda dapat mengikuti [instruksi ini](https://universal-blue.org/images/#image-list). Untuk berganti image dari image upstream Fedora Silverblue/Kinoite ostree anda dapat mengikuti perintah ini:
 
@@ -122,13 +122,13 @@ Varian `bazzite-deck` ini didesain untuk digunakan sebagai alternatif untuk Stea
 - Mengaplikasikan parameter kernel dari SteamOS.
 - Kalibrasi Warna Layar untuk layar matte dan reflektif Steam Deck.
 - Service yang spesifik ke Steam Deck dapat dimatikan dengan menjalankan `ujust disable-deck-services` di terminal, berguna untuk menjalankan image ini di konsol Handheld lain dan HTPC.
-- Informasi tambahan dapat ditemukan [disini](https://universal-blue.discourse.group/docs?topic=37) dibagian Bazzite Steam Deck Images.
+- Informasi tambahan dapat ditemukan [disini](https://docs.bazzite.gg/Handheld_and_HTPC_edition/Steam_Gaming_Mode/) dibagian Bazzite Steam Deck Images.
 
 > [!WARNING]
 > **Dikarenakan ada bug/kutu dari upstream,Bazzite tidak bisa digunakan pada perangkat SteamDeck yang memiliki penyimpanan 64GB eMMC. meningkatkan penyimpanan menyelesaikan masalah ini.**
 
 > [!IMPORTANT]
-> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://universal-blue.discourse.group/docs?topic=30).**
+> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://docs.bazzite.gg/General/Installation_Guide/).**
 
 Jika anda telah menggunakan image dari Universal Blue anda dapat mengikuti [instruksi ini](https://universal-blue.org/images/#image-list). Untuk berganti image dari image upstream Fedora Silverblue/Kinoite ostree anda dapat mengikuti perintah ini:
 
@@ -149,7 +149,7 @@ Varian desktop GNOME tersedia dalam versi desktop dan deck.varian ini memiliki b
 - Pembaruan otomatis untuk [Firefox GNOME theme](https://github.com/rafaelmardojai/firefox-gnome-theme) dan [Thunderbird GNOME theme](https://github.com/rafaelmardojai/thunderbird-gnome-theme). <sup><sub>(jika terinstall)</sub></sup>
 
 > [!IMPORTANT]
-> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://universal-blue.discourse.group/docs?topic=30).**
+> **ISO bisa diunduh dari halaman rilis kami [disini](https://github.com/ublue-os/bazzite/releases), dan berbagai macam panduan instalasi dapat ditemukan [disini](https://docs.bazzite.gg/General/Installation_Guide/).**
 
 Untuk rebase dari sistem ostree yang ada ke varian **desktop**:
 
@@ -201,7 +201,7 @@ Sebagai tambahan, Bazzite sering diupdate beberapa kali dalam satu minggu dengan
 Bazzite hadir dengan versi Linux kernel yang terbaru dan SELinux diaktifkan secara bawaan dengan dukungan penuh untuk secure boot <sub><sup>(Jalankan `ujust enroll-secure-boot-key` dan masukan password `universalblue` jika diperintahkan untuk menroll key dari kita)</sup></sub>
 dan enkripsi disk membuat ini aman dan sempurna untuk komputasi general. <sup><sub>(Yes, anda bisa ngeprint dari Bazzite!)</sub></sup>.
 
-Baca [FAQ](https://universal-blue.discourse.group/docs?topic=33) untuk tahu apa saja yang membuat Bazzite beda dari Sistem Operasi Linux yang lain.
+Baca [FAQ](https://docs.bazzite.gg/General/FAQ/) untuk tahu apa saja yang membuat Bazzite beda dari Sistem Operasi Linux yang lain.
 
 ## Pameran
 
@@ -213,16 +213,14 @@ Baca [FAQ](https://universal-blue.discourse.group/docs?topic=33) untuk tahu apa 
 ![GNOME](/repo_content/gnome1.png?raw=true "GNOME")
 ![GNOME](/repo_content/gnome2.png?raw=true "GNOME")
 
-## Dokumentasi & Buletin
+## Dokumentasi
 
-- [Menginstall dan memanajamen aplikasi](https://universal-blue.discourse.group/docs?topic=35)
-- [Updates, Rollbacks, and Rebasing](https://universal-blue.discourse.group/docs?topic=36)
-- [Panduan Gim](https://universal-blue.discourse.group/docs?topic=31)
-- [Panduan dual booting](https://universal-blue.discourse.group/docs?topic=129)
+- [Menginstall dan memanajamen aplikasi](https://docs.bazzite.gg/Installing_and_Managing_Software/)
+- [Updates, Rollbacks, and Rebasing](https://docs.bazzite.gg/Installing_and_Managing_Software/Updates_Rollbacks_and_Rebasing/)
+- [Panduan Gim](https://docs.bazzite.gg/Gaming/)
+- [Panduan dual booting](https://docs.bazzite.gg/General/Installation_Guide/dual_boot_setup_guide/)
 
 Temukan dokumentasi tambahan project ini [disini](http://docs.bazzite.gg/).
-
-Cek [buletin](https://universal-blue.discourse.group/tag/bazzite-buzz) kami yang selalu update secara regular tentang proyek ini.
 
 ## Verifikasi
 

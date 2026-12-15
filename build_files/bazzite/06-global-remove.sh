@@ -18,7 +18,6 @@ declare -a REMOVE_GLOBAL=(
     firefox{,-langpacks}      # we use the flatpak
     htop                      # btop is better
     ublue-os-update-services  # we use uupd, from ublue-os/main
-    toolbox                   # distrobox is better
 )
 
 # Packages to remove on KDE (Kinoite).

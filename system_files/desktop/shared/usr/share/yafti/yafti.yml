@@ -32,6 +32,24 @@ screens:
   - title: "Install Applications"
     description: "Get and configure software"
     actions:
+      - id: "amethyst-mod-manager"
+        title: "Amethyst Mod Manager"
+        description: "A powerful MO2-like mod manager which supports many games."
+        default: false
+        status_script: "ujust install-amethyst-mod-manager status"
+        options:
+          - id: "install"
+            label: "Install Amethyst Mod Manager"
+            script: 'ujust install-amethyst-mod-manager install; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "install-beta"
+            label: "Install AMM (Beta)"
+            script: 'ujust install-amethyst-mod-manager install-beta; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "add-to-steam"
+            label: "Add AMM to Steam and make it available in Gaming Mode"
+            script: "ujust install-amethyst-mod-manager add-to-steam"
+          - id: "uninstall"
+            label: "Uninstall AMM and remove its Flatpak remote"
+            script: 'ujust install-amethyst-mod-manager uninstall; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "android-platform-tools"
         title: "Android Platform Tools"
         description: "Command-line tools for interfacing with the Android operating system — intalled using Brew."
@@ -485,6 +503,10 @@ screens:
         description: "Detect if you are on an ‘unverified’ image of Bazzite and then, if applicable, move you to a signed one."
         default: false
         script: 'ujust verify-image; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+      - id: "check-anticheat"
+        title: "Check Anti-Cheat"
+        description: "Use our built in tool to check your systems readiness to play EACv2 games on Bazzite."
+        script: 'ujust check-anticheat; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "wake-on-lan"
         title: "Enable Wake-on-LAN functionality"
         description: "Toggle ‘magic packet’ detection for your LAN adapter, allowing remote powering on of your device."
@@ -794,6 +816,18 @@ screens:
           - id: "disable"
             label: "Remove Virtual Headphone Surround"
             script: 'ujust setup-virtual-surround disable; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+      - id: "ac3-surround"
+        title: "Setup Dolby Digital 5.1 (AC3) over HDMI"
+        description: "Encode all audio as AC3 for TVs and AV receivers that only accept stereo PCM over HDMI ARC/eARC."
+        default: false
+        status_script: "ujust setup-ac3-surround status"
+        options:
+          - id: "enable"
+            label: "Enable AC3 5.1 Surround"
+            script: 'ujust setup-ac3-surround enable; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "disable"
+            label: "Disable AC3 5.1 Surround"
+            script: 'ujust setup-ac3-surround disable; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "virtualization"
         title: "Setup virtualization"
         description: "Manage host virtualization support for virt-manager."

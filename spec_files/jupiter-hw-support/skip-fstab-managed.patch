@@ -1,0 +1,23 @@
+diff --git a/usr/lib/hwsupport/block-device-event.sh b/usr/lib/hwsupport/block-device-event.sh
+index f3606b5..098e3cc 100755
+--- a/usr/lib/hwsupport/block-device-event.sh
++++ b/usr/lib/hwsupport/block-device-event.sh
+@@ -36,6 +36,18 @@ do_add()
+         exit 1
+     fi
+ 
++    # Leave disks the user manages through /etc/fstab (or that are already mounted) alone:
++    # automounting them races the fstab/systemd mount for the same block device
++    # ("Can't open blockdev") and leaves a second, user-invisible mount behind.
++    if findmnt --fstab --evaluate -rn -S "/dev/${DEVBASE}" >/dev/null 2>&1; then
++        echo "Skipping mounting /dev/${DEVBASE} because it is managed by /etc/fstab" >&2
++        exit 0
++    fi
++    if findmnt -rn -S "/dev/${DEVBASE}" >/dev/null 2>&1; then
++        echo "Skipping mounting /dev/${DEVBASE} because it is already mounted" >&2
++        exit 0
++    fi
++
+     drive=$(make_dbus_udisks_call get-property data o "block_devices/${DEVBASE}" Block Drive)
+     detected_us=$(make_dbus_udisks_call get-property data t "${drive}" Drive TimeMediaDetected)
+     # The 5 seconds window is taken from the original GNOME fix that inspired this one

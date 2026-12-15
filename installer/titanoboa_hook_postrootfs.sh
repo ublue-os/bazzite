@@ -7,8 +7,16 @@ source /etc/os-release
 # Remove all versionlocks, in order to avoid dependency issues
 dnf -qy versionlock clear
 
-# Install Anaconda
-dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing firefox anaconda-live libblockdev-{btrfs,lvm,dm}
+PACKAGES=(
+  firefox
+  anaconda-live
+  libblockdev-{btrfs,lvm,dm}
+  udisks2-btrfs
+  # memtest86+ injection for iso.yml
+  yq
+)
+
+dnf install -qy --enable-repo=fedora-cisco-openh264 --allowerasing "${PACKAGES[@]}"
 
 mkdir -p /var/lib/rpm-state # Needed for Anaconda Web UI
 
@@ -106,21 +114,26 @@ run0 --user=liveuser yad \
     < /tmp/anaconda.log
 %end
 
-ostreecontainer --url=$imageref:$imagetag --transport=containers-storage --no-signature-verification
-%include /usr/share/anaconda/post-scripts/install-configure-upgrade.ks
+bootc --source-imgref=containers-storage:$imageref:$imagetag --target-imgref=$imageref:$imagetag
+
+# https://discussion.fedoraproject.org/t/root-mount-options-are-ignored-in-fedora-atomic-desktops-42-and-later/148562
+# using bootc kargs.d might be a pain later because they are added to every
+# existing installation as well which for whatever reason might not be BTRFS and blow up
+# this can probably be removed with F46
+# https://bugzilla.redhat.com/show_bug.cgi?id=2332319
+bootloader --append "rootflags=compress=zstd:1"
+
+# TODO: remove this once https://github.com/rhinstaller/anaconda/releases/tag/anaconda-40.22.3.59 makes it to fedora silverblue/kinoite
+%include /usr/share/anaconda/post-scripts/set-user-home.ks
+
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %include /usr/share/anaconda/post-scripts/secureboot-docs.ks
+# Must run last because set-kargs writes a new bootversion.
+%include /usr/share/anaconda/post-scripts/set-vconsole-keymap.ks
 
-EOF
-
-# Signed Images
-cat <<EOF >>/usr/share/anaconda/post-scripts/install-configure-upgrade.ks
-%post --erroronfail --log=/tmp/anacoda_custom_logs/bootc-switch.log
-bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry $imageref:$imagetag
-%end
 EOF
 
 # Enroll Secureboot Key

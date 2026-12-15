@@ -35,6 +35,7 @@ dnf5 -y install \
     lato-fonts \
     fira-code-fonts \
     python3-pip \
+    python3-tkinter \
     libadwaita \
     bees \
     xwininfo \
@@ -50,6 +51,7 @@ dnf5 -y install \
     framework-system \
     udica \
     ladspa-caps-plugins \
+    alsa-plugins-a52 \
     pipewire-module-filter-chain-sofa \
     python3-icoextract \
     tailscale \
@@ -101,6 +103,7 @@ dnf5 -y install \
     rocm-clinfo \
     rocm-smi \
     waydroid \
+    python3-pyclip \
     cage \
     wlr-randr \
     bazzite-portal \
@@ -111,7 +114,8 @@ dnf5 -y install \
     cicpoffs \
     openssl3-libs \
     ddcutil \
-    libddcutil
+    libddcutil \
+    toolbox
 
 # -- Replace switcheroo-control with cardwire --
 # Swap in cardwire (and its GUI) from the Terra repository.
