@@ -1,0 +1,4 @@
+# A Pulse-Eight's CEC adapter re-registers on every resume, which renumbers its serio device and
+# kills the monitor's cec-ctl. Nothing in userspace notices except udev, so restart the monitor
+# whenever an adapter appears.
+SUBSYSTEM=="cec", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}="cec-monitor.service"

@@ -521,9 +521,9 @@ cec-mode ACTION="":
 
     CONFIG_FILE="/etc/default/cec-control"
     CECD_NATIVE_CONFIG="$HOME/.config/cecd/config.d/98-bazzite-cec-mode.toml"
-    DGPU_UNITS=(cec-onboot.service cec-onsleep.service cec-onpoweroff.service)
+    DGPU_UNITS=(cec-onboot.service cec-onsleep.service cec-onpoweroff.service cec-monitor.service)
     NATIVE_UNITS=(cecd.service steamos-manager-configure-cecd.service)
-    INPUTATTACH_UNITS=(pulse8-cec-inputattach@.service rainshadow-cec-inputattach@.service)
+    INPUTATTACH_UNITS=(pulse8-cec-inputattach@.service)
 
     set_cec_mode() {
       local mode="$1"
@@ -532,18 +532,6 @@ cec-mode ACTION="":
       else
         echo "CEC_MODE=$mode" | sudo tee -a "$CONFIG_FILE" > /dev/null
       fi
-    }
-
-    write_cecd_native_config() {
-      mkdir -p "$(dirname "$CECD_NATIVE_CONFIG")"
-      printf '%s\n' \
-        '# Bazzite CEC Native mode defaults.' \
-        '# SteamOS Manager writes wake_tv/uinput state to 99-steamos-manager.toml.' \
-        '# Keep suspend_tv here because SteamOS Manager does not currently expose it.' \
-        'logical_address = "playback"' \
-        'suspend_tv = true' \
-        'allow_standby = false' \
-        > "$CECD_NATIVE_CONFIG"
     }
 
     remove_cecd_native_config() {
@@ -591,14 +579,15 @@ cec-mode ACTION="":
       echo "Switching HDMI-CEC to dGPU mode..."
       systemctl --user disable --now "${NATIVE_UNITS[@]}" >/dev/null 2>&1 || true
       systemctl --user mask "${NATIVE_UNITS[@]}" >/dev/null 2>&1 || true
-      sudo systemctl stop 'pulse8-cec-inputattach@*.service' 'rainshadow-cec-inputattach@*.service' >/dev/null 2>&1 || true
-      sudo systemctl mask "${INPUTATTACH_UNITS[@]}" >/dev/null 2>&1 || true
+      # dgpu mode reaches a USB adapter through the kernel CEC device that inputattach creates
+      sudo systemctl unmask "${INPUTATTACH_UNITS[@]}" >/dev/null 2>&1 || true
+      sudo udevadm trigger --subsystem-match=tty --action=add >/dev/null 2>&1 || true
       remove_cecd_native_config
       set_cec_mode dgpu
       sudo systemctl unmask "${DGPU_UNITS[@]}" >/dev/null 2>&1 || true
       sudo systemctl daemon-reload
       sudo systemctl enable "${DGPU_UNITS[@]}"
-      sudo systemctl start cec-onboot.service || true
+      sudo systemctl start cec-onboot.service cec-monitor.service || true
       echo -e "HDMI-CEC is now using ${green}${bold}dGPU mode${normal}."
       echo "This uses /usr/bin/cec-control with libcec or cec-ctl for external/dGPU CEC adapters."
     }
@@ -617,13 +606,12 @@ cec-mode ACTION="":
 
       sudo -v || exit 1
       echo "Switching HDMI-CEC to Native mode..."
-      write_cecd_native_config
       set_cec_mode native
       sudo systemctl disable --now "${DGPU_UNITS[@]}" >/dev/null 2>&1 || true
       sudo systemctl mask "${DGPU_UNITS[@]}" >/dev/null 2>&1 || true
-      sudo systemctl unmask "${INPUTATTACH_UNITS[@]}" >/dev/null 2>&1 || true
-      sudo udevadm control --reload-rules >/dev/null 2>&1 || true
-      sudo udevadm trigger --subsystem-match=tty --action=add >/dev/null 2>&1 || true
+      # cecd owns the adapter in native mode, so the kernel attach has to stay out of the way
+      sudo systemctl stop 'pulse8-cec-inputattach@*.service' >/dev/null 2>&1 || true
+      sudo systemctl mask "${INPUTATTACH_UNITS[@]}" >/dev/null 2>&1 || true
       systemctl --user daemon-reload
       systemctl --user unmask "${NATIVE_UNITS[@]}" >/dev/null 2>&1 || true
       systemctl --user enable "${NATIVE_UNITS[@]}" >/dev/null 2>&1 || true
