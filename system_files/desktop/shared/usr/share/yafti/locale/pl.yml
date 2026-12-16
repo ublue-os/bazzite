@@ -481,22 +481,24 @@ actions:
         label: "Włącz automatyczną aktualizację DLSS"
       "disable":
         label: "Wyłącz automatyczną aktualizację DLSS"
-  "global-fsr4-rdna3":
-    title: "Włącz globalną aktualizację FSR3.1+ do FSR4 — dla kart graficznych RDNA3"
-    description: "Przełącz automatyczną aktualizację skalowania obrazu przeznaczoną dla architektury RDNA3 (np. seria 7000). Wymaga niestandardowej edycji Proton obsługującej tę funkcję."
-    options:
-      "enable":
-        label: "Włącz automatyczną aktualizację FSR (RDNA3)"
-      "disable":
-        label: "Wyłącz automatyczną aktualizację FSR (RDNA3)"
   "global-fsr4":
-    title: "Włącz globalną aktualizację FSR3.1+ do FSR4 — dla kart graficznych RDNA4"
-    description: "Przełącz automatyczną aktualizację wersji skalowania obrazu. Wymaga Proton 10 lub nowszego, Proton-GE 10-25+ lub innej edycji obsługującej tę funkcję."
+    title: "Konfiguruj skalowanie FSR 4"
+    description: "Skonfiguruj globalne skalowanie FSR 4 dla kompatybilnych gier Proton. Zainstaluj FSR 4.1.2 z paczki sterownika AMD i wybierz model FSR używany na Twoim sprzęcie. Generowanie klatek skonfiguruj osobno dla każdej gry."
     options:
+      "setup":
+        label: "Skonfiguruj FSR 4 (z przewodnikiem)"
+      "extract":
+        label: "Zainstaluj dostawcę FSR 4.1.2"
       "enable":
-        label: "Włącz automatyczną aktualizację FSR"
+        label: "Włącz zainstalowanego dostawcę dla gier Proton"
+      "enable-manifest":
+        label: "Pozwól Protonowi zarządzać dostawcą"
+      "select-model":
+        label: "Wybierz lub zmień model skalowania"
+      "flatpak-permissions":
+        label: "Zezwól programom uruchamiającym Flatpak na odczyt dostawcy"
       "disable":
-        label: "Wyłącz automatyczną aktualizację FSR"
+        label: "Usuń globalne nadpisania FSR 4"
   "configure-amd-hdmi21":
     title: "Włącz HDMI 2.1 dla kart graficznych AMD"
     description: "Ustaw parametr jądra uruchamiający grafikę AMD z dodatkowymi funkcjami. Obecnie może to powodować migotanie lub niestabilność sygnału na niektórych wyświetlaczach."
