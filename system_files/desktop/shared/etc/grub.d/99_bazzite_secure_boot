@@ -1,0 +1,32 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+if [[ ! -d /sys/firmware/efi ]]; then
+    exit 0
+fi
+
+key_file="/etc/pki/akmods/certs/akmods-ublue.der"
+efi_dir="/boot/efi/EFI/fedora"
+config="/usr/lib/bootupd/grub2-static/configs.d/99_bazzite_secure_boot.cfg"
+
+for file in "$key_file" "$config" "${efi_dir}/mmx64.efi"; do
+    if [[ ! -f "$file" ]]; then
+        echo "WARNING: Required Secure Boot recovery file is missing: ${file}, skipping Secure Boot recovery entry." >&2
+        exit 0
+    fi
+done
+
+if ! findmnt -nro FSTYPE --mountpoint /boot/efi | grep -qx vfat; then
+    echo "WARNING: /boot/efi is not a mounted ESP, skipping Secure Boot recovery entry." >&2
+    exit 0
+fi
+
+if ! cmp -s "$key_file" "${efi_dir}/akmods-ublue.der"; then
+    tmp=$(mktemp "${efi_dir}/.akmods-ublue.XXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    install -m 0644 "$key_file" "$tmp"
+    mv -f -- "$tmp" "${efi_dir}/akmods-ublue.der"
+fi
+
+echo "Adding Secure Boot key recovery entry ..." >&2
+cat "$config"
