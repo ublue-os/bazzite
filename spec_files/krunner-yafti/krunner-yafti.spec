@@ -1,9 +1,8 @@
-%global majmin_ver 1.0.3
-
+%global majmin_ver 1.1.1
 Name:           krunner-yafti
 Version:        %{majmin_ver}
 Release:        1%{?dist}
-Summary:        KDE KRunner plugin for Bazzite Portal Actions via Yafti
+Summary:        KDE KRunner plugin for Bazzite Portal Actions
 
 License:        Apache-2.0
 URL:            https://github.com/ykshek/krunner-yafti
@@ -24,12 +23,20 @@ BuildRequires:  yaml-cpp-devel
 Requires:       kf6-krunner
 Requires:       qt6-qtbase
 Requires:       yaml-cpp
+Requires:       (bazzite-portal >= 0.9.5 or bazzite-portal-nightly)
 
 %description
-A KDE KRunner plugin that integrates with Yafti (Bazzite Portal).
-This plugin reads configurations from /usr/share/yafti/yafti.yml and allows users
+A KDE KRunner plugin that integrates with Bazzite Portal.
+This plugin reads configurations from /usr/share/bazzite-portal/tools.yml and allows users
 to search for portal actions directly from KRunner, launching them
-via the yafti_gtk.py script.
+via the bazzite-portal launcher.
+
+%package        tools
+Summary:        CLI tools for %{name}
+Requires:       %{name} = %{version}-%{release}
+
+%description    tools
+Command-line tools for testing and debugging the krunner-yafti plugin.
 
 %prep
 %autosetup
@@ -53,6 +60,12 @@ test -f %{buildroot}%{_kf6_plugindir}/krunner/krunner-yafti.so
 %{_kf6_plugindir}/krunner/krunner-yafti.so
 
 %changelog
+* Mon Dec 14 2026 Alex Shek <hms.starryfish@gmail.com> - 1.1.1-1
+- Bump for CI fixes
+
+* Mon Dec 14 2026 Alex Shek <hms.starryfish@gmail.com> - 1.1.0-1
+- Bump version to release as 1.1.0, Support for new Bazzite Portal
+
 * Sun Jun 21 2026 Alex Shek <hms.starryfish@gmail.com> - 1.0.3-1
 - Update for 1.0.3.
 
