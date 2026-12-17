@@ -16,7 +16,7 @@ dnf5 -y install \
     rom-properties-kf6 \
     gnome-disk-utility \
     krunner-bazaar \
-    krunner-yafti \
+    krunner-yafti-1.0.3 \
     krdc \
     tesseract-devel \
     tesseract-langpack-{ces,chi_sim,chi_sim_vert,chi_tra,chi_tra_vert,deu,ell,fra,ita,jpn,jpn_vert,nld,pol,por,rus,spa,tur} \
