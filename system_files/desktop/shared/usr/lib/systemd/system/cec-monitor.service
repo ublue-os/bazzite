@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch the CEC bus for TV standby, active source requests and adapter changes
+Documentation=man:cec-ctl(1)
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cec-control monitor
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

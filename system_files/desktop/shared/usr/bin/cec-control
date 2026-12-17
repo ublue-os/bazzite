@@ -16,23 +16,38 @@ CEC_WAKE=${CEC_WAKE:-true}
 CEC_SETSOURCE=${CEC_SETSOURCE:-true}
 CEC_ONPOWEROFF_STANDBY=${CEC_ONPOWEROFF_STANDBY:-true}
 CEC_ONSLEEP_STANDBY=${CEC_ONSLEEP_STANDBY:-false}
+CEC_ONSTANDBY_SUSPEND=${CEC_ONSTANDBY_SUSPEND:-true}
 CEC_OSD_NAME=${CEC_OSD_NAME:-$(hostname)}
 CEC_CLIENT_TIMEOUT=${CEC_CLIENT_TIMEOUT:-30}
 
 # Auto-detect which CEC backend to use
-# If /dev/cec* exists -> kernel CEC (GPU native) -> use cec-ctl
-# If no /dev/cec* -> Pulse-Eight USB adapter -> use libcec
+# If /dev/cec* exists -> kernel CEC (GPU native, or a USB adapter via inputattach) -> cec-ctl
+# If no /dev/cec* -> Pulse-Eight USB adapter without inputattach -> libcec
 USE_KERNEL_CEC=false
 CEC_DEVICE=""
 
-# Check for kernel CEC devices
-for cec_dev in /dev/cec*; do
-    if [[ -e "$cec_dev" ]]; then
-        USE_KERNEL_CEC=true
-        CEC_DEVICE="$cec_dev"
-        break
-    fi
-done
+function find_cec_device {
+    local cec_dev
+    for cec_dev in /dev/cec*; do
+        if [[ -e "$cec_dev" ]]; then
+            USE_KERNEL_CEC=true
+            CEC_DEVICE="$cec_dev"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# inputattach creates the kernel CEC device a moment after the adapter's tty appears, so a boot
+# hook can run before it exists. Wait for it rather than falling back to libcec, which cannot
+# open the tty while inputattach holds it.
+if ! find_cec_device && compgen -G "/dev/ttyACM*" >/dev/null; then
+    deadline=$(( SECONDS + 10 ))
+    while (( SECONDS < deadline )); do
+        sleep 0.5
+        find_cec_device && break
+    done
+fi
 
 args=()
 args+=( "--single-command" )
@@ -48,8 +63,8 @@ args+=( "--osd-name $CEC_OSD_NAME" )
 function perform_standby {
     if [ "$USE_KERNEL_CEC" = true ]; then
         # Kernel CEC path
-        cec-ctl -d "$CEC_DEVICE" --playback --osd-name "$CEC_OSD_NAME" 2>/dev/null || true
-        
+        claim_logical_address "$CEC_DEVICE" || true
+
         for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --standby 2>/dev/null || \
                 echo "Warning: Failed to send standby to CEC device $id" >&2
@@ -69,8 +84,8 @@ function perform_standby {
 function perform_activate {
     if [ "$USE_KERNEL_CEC" = true ]; then
         # Kernel CEC path
-        cec-ctl -d "$CEC_DEVICE" --playback --osd-name "$CEC_OSD_NAME" 2>/dev/null || true
-        
+        claim_logical_address "$CEC_DEVICE" || true
+
         for id in ${CEC_TVID[@]}; do
             cec-ctl -d "$CEC_DEVICE" --to "$id" --image-view-on 2>/dev/null || \
                 echo "Warning: Failed to send image-view-on to CEC device $id" >&2
@@ -97,8 +112,161 @@ function perform_activate {
     fi
 }
 
+# --- CEC bus monitor -------------------------------------------------------------------
+#
+# The actions above only transmit. This is the receive side: the TV going to standby, the TV
+# asking where the active source is, and re-claiming the logical address when the adapter
+# re-registers, which is what a resume looks like on a Pulse-Eight.
+
+CEC_MONITOR_POLL=5
+CEC_ANNOUNCE_INTERVAL=5
+CEC_STANDBY_COOLDOWN=60
+CEC_STANDBY_STAMP="/run/cec-monitor.standby"
+
+# Reads one property out of cec-ctl's driver info, e.g. "Physical Address" -> 1.0.0.0
+function cec_property {
+    cec-ctl -d "$1" 2>/dev/null | sed -n "s/.*$2 *: //p" | tail -n1
+}
+
+# A Pulse-Eight takes its physical address from the EDID it read over HDMI and latches f.f.f.f
+# when the display goes away (TV off, or a resume). The kernel then refuses every logical address
+# and the adapter stays disabled, so put the address the display advertises back first.
+function restore_physical_address {
+    [[ "$(cec_property "$1" "Physical Address")" == "f.f.f.f" ]] || return 0
+    local connector
+    for connector in /sys/class/drm/card*-HDMI-A-*/ /sys/class/drm/card*-DP-*/; do
+        [[ "$(cat "${connector}status" 2>/dev/null)" == "connected" ]] || continue
+        cec-ctl -d "$1" --phys-addr-from-edid "${connector}edid" >/dev/null 2>&1 || continue
+        if [[ "$(cec_property "$1" "Physical Address")" != "f.f.f.f" ]]; then
+            logger -t cec-monitor "physical address was invalid, restored from ${connector}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# A claim lives in the adapter rather than in the process that made it, so it survives cec-ctl
+# exiting but not the adapter re-registering. Claim only when there is none, which is why this
+# never fights the one-shots. Returns success only when it claimed just now.
+function claim_logical_address {
+    restore_physical_address "$1"
+    [[ "$(cec_property "$1" "Physical Address")" != "f.f.f.f" ]] || return 1
+    [[ "$(cec_property "$1" "Logical Address Mask")" == "0x0000" ]] || return 1
+    logger -t cec-monitor "no logical address claimed, claiming one"
+    cec-ctl -d "$1" --playback --osd-name "$CEC_OSD_NAME" >/dev/null 2>&1 || return 1
+}
+
+function ensure_logical_address {
+    claim_logical_address "$1" || return 0
+    perform_activate
+}
+
+function tv_went_to_standby {
+    local now last=0
+    now=$(date +%s)
+    [ -f "$CEC_STANDBY_STAMP" ] && last=$(cat "$CEC_STANDBY_STAMP" 2>/dev/null || echo 0)
+    # Covers a TV that repeats the message, and the echo of a standby we sent ourselves.
+    (( now - last >= CEC_STANDBY_COOLDOWN )) || return 0
+    echo "$now" > "$CEC_STANDBY_STAMP"
+    logger -t cec-monitor "TV went to standby"
+    [ "$CEC_ONSTANDBY_SUSPEND" = true ] || return 0
+    logger -t cec-monitor "suspending"
+    systemctl suspend
+}
+
+CEC_MON_DIRECTION=""
+CEC_MON_LAST_ANNOUNCE=0
+
+# A poweroff tears the adapter down before poweroff.target is reached, so the one-shot for that
+# target transmits into a dead bus and gets NACKed. Catch the request instead, while the adapter
+# is still there, and only for a poweroff: a reboot is supposed to leave the TV on.
+function watch_for_poweroff {
+    local device="$1"
+    local line
+    gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 2>/dev/null |
+        while IFS= read -r line; do
+            [[ "$line" == *PrepareForShutdownWithMetadata* ]] || continue
+            [[ "$line" == *poweroff* ]] || continue
+            logger -t cec-monitor "poweroff requested, sending standby to the TV"
+            date +%s > "$CEC_STANDBY_STAMP"
+            cec-ctl -d "$device" --to 0 --standby >/dev/null 2>&1
+        done
+}
+
+# cec-ctl prints each message's fields, then a Raw: line with the bytes on the wire. The
+# direction line in front of it is the only way to tell ours from the TV's, and the raw opcode
+# is stable across cec-ctl versions in a way the message names are not.
+function handle_cec_line {
+    local line="$1"
+    local bytes=() initiator opcode now
+
+    case "$line" in
+        "Received from"*) CEC_MON_DIRECTION=rx ;;
+        "Transmitted by"*) CEC_MON_DIRECTION=tx ;;
+        *"Raw: "*)
+            [ "$CEC_MON_DIRECTION" = rx ] || return 0
+            read -r -a bytes <<< "${line#*Raw: }"
+            [[ "${bytes[0]:-}" =~ ^0x[0-9a-f][0-9a-f]$ && "${bytes[1]:-}" =~ ^0x[0-9a-f][0-9a-f]$ ]] || return 0
+            initiator=$(( bytes[0] >> 4 ))
+            opcode=$(( bytes[1] ))
+            if (( initiator == 0 && opcode == 0x36 )); then
+                tv_went_to_standby
+            elif (( initiator == 0 && opcode == 0x85 )); then
+                now=$(date +%s)
+                if (( now - CEC_MON_LAST_ANNOUNCE >= CEC_ANNOUNCE_INTERVAL )); then
+                    CEC_MON_LAST_ANNOUNCE=$now
+                    logger -t cec-monitor "TV asked for the active source, answering"
+                    perform_activate
+                fi
+            fi
+            ;;
+    esac
+}
+
+function monitor_bus {
+    local device="$1"
+
+    if [ "$USE_KERNEL_CEC" != true ] || [ ! -e "$device" ]; then
+        # Nothing to watch yet. udev starts this unit when an adapter appears.
+        echo "No kernel CEC device found, nothing to monitor" >&2
+        exit 0
+    fi
+
+    logger -t cec-monitor "watching ${device}, TV standby suspends: ${CEC_ONSTANDBY_SUSPEND}"
+    ensure_logical_address "$device"
+
+    ( while true; do
+          sleep "$CEC_MONITOR_POLL"
+          ensure_logical_address "$device"
+      done ) &
+    local watchdog=$!
+    watch_for_poweroff "$device" &
+    local poweroff_watcher=$!
+    trap 'kill "$watchdog" "$poweroff_watcher" 2>/dev/null' EXIT
+
+    # Monitor-all keeps the adapter enabled while no logical address is configured, so a standby is
+    # still seen when the claim is gone. Not every adapter reports the capability.
+    local monitor_mode=-m capabilities
+    capabilities=$(cec_property "$device" "Capabilities")
+    (( ${capabilities:-0} & 0x20 )) && monitor_mode=-M
+
+    # -r prints the bytes on the wire, which is what the parser keys on. stdbuf: cec-ctl
+    # block-buffers when stdout is not a terminal, which would leave this loop reading nothing
+    # until the buffer fills.
+    while IFS= read -r line; do
+        handle_cec_line "$line"
+    done < <(stdbuf -oL -eL cec-ctl -d "$device" "$monitor_mode" -r 2>&1)
+
+    # cec-ctl only exits when the adapter goes away, which on a Pulse-Eight means a resume.
+    # Fail so systemd restarts us; the udev rule covers the case where we were stopped instead.
+    logger -t cec-monitor "cec-ctl exited, restarting"
+    exit 1
+}
+
 # Run specified actions
-if [ "${ACTION}" = "onboot" ] && [ "$CEC_WAKE" = true ]; then
+if [ "${ACTION}" = "monitor" ]; then
+    monitor_bus "$CEC_DEVICE"
+elif [ "${ACTION}" = "onboot" ] && [ "$CEC_WAKE" = true ]; then
     perform_activate
 elif [ "${ACTION}" = "onpoweroff" ] && [ "$CEC_ONPOWEROFF_STANDBY" = true ]; then
     perform_standby
