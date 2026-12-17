@@ -1,0 +1,5 @@
+# Gigabyte B550 boards leave the GPP0 root port armed as a wakeup source, which
+# wakes the system right after it suspends.
+# Keep this limited to GPP0 on these boards. Matching every 1022:1483 port also
+# affected B450 boards and had to be reverted (#3200).
+ACTION=="add", SUBSYSTEM=="pci", ATTR{[dmi/id]board_vendor}=="Gigabyte Technology Co., Ltd.", ATTR{[dmi/id]board_name}=="B550*", ATTR{firmware_node/path}=="*.GPP0", ATTR{power/wakeup}="disabled"
