@@ -150,10 +150,12 @@ regenerate-grub:
     #!/usr/bin/bash
     source /usr/libexec/bazzite-boot-remount
     remount_boot_rw
+    # Run grub2-mkconfig in the C locale: some GRUB translations (e.g. Korean)
+    # use positional printf arguments that bash's printf rejects.
     if [ -d /sys/firmware/efi ]; then
-      sudo grub2-mkconfig -o /etc/grub2-efi.cfg
+      sudo env LC_ALL=C grub2-mkconfig -o /etc/grub2-efi.cfg
     else
-      sudo grub2-mkconfig -o /etc/grub2.cfg
+      sudo env LC_ALL=C grub2-mkconfig -o /etc/grub2.cfg
     fi
     remount_boot_ro
 
@@ -316,10 +318,12 @@ grub-timeout ACTION="":
     fi
 
     echo "Regenerating GRUB config..."
+    # Run grub2-mkconfig in the C locale: some GRUB translations (e.g. Korean)
+    # use positional printf arguments that bash's printf rejects.
     if [ -d /sys/firmware/efi ]; then
-      sudo grub2-mkconfig -o /etc/grub2-efi.cfg
+      sudo env LC_ALL=C grub2-mkconfig -o /etc/grub2-efi.cfg
     else
-      sudo grub2-mkconfig -o /etc/grub2.cfg
+      sudo env LC_ALL=C grub2-mkconfig -o /etc/grub2.cfg
     fi
 
     case "$TIMEOUT" in
