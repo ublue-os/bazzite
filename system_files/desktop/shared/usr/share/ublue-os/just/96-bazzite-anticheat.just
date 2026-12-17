@@ -373,6 +373,22 @@ check-anticheat ACTION="":
             fi
         elif grep -Eq '^\s*PCRIndex: (8|9|11|12)$' <<<"$PCRS"; then
             pass "Measured boot" "The boot manager recorded its measurements"
+            # rEFInd measures itself into the same PCRs, so measured boot alone can't tell it
+            # apart from GRUB. Loaded applications appear as UTF-16LE device paths in the log.
+            BOOT_APPS_HEX=$(awk '
+                /EventType: EV_EFI_BOOT_SERVICES_APPLICATION/ { app = 1; next }
+                /EventType:/ { app = 0 }
+                app && /DevicePath:/ { dp = 1; hex = ""; next }
+                dp && /^[[:space:]]+[[:xdigit:]]+[[:space:]]*$/ { line = $0; gsub(/[[:space:]]/, "", line); hex = hex line; next }
+                dp { if (hex != "") print hex; hex = ""; dp = 0 }
+                END { if (hex != "") print hex }
+            ' <<<"$PCRS")
+            # "refind" in UTF-16LE, allowing either case for each letter
+            if printf '%s' "$BOOT_APPS_HEX" | tr 'A-F' 'a-f' | grep -Eq '((72|52)00)(65|45)00(66|46)00(69|49)00(6e|4e)00(64|44)00'; then
+                fail "Boot manager" "This boot went through rEFInd. Boot Bazzite's GRUB entry directly from the firmware menu instead."
+            else
+                pass "Boot manager" "The boot didn't go through rEFInd"
+            fi
         else
             fail "Measured boot" "The firmware measured the boot, but the boot manager didn't"
         fi
