@@ -7,7 +7,8 @@
 # for: motherboard, wifi/bt chipsets, RAM, disks, GPU. Output is wrapped in
 # a markdown code fence so it can be pasted straight into Discord.
 #
-# Aliased as `ahfuck` in /etc/profile.d and fish vendor_conf.d.
+# Aliased as `sysin` (primary, public-facing) and `ahfuck` (easter egg)
+# in /etc/profile.d and fish vendor_conf.d.
 # ==============================================================================
 set -uo pipefail
 
