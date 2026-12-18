@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# bazzite-ahfuck - paste-ready system report for Discord
+# bazzite-sysin - paste-ready system report for Discord
 #
 # Prints the booted bazzite image version/tags (date tag + variant such as
 # amd/nvidia/nvidia-open/deck) plus the hardware maintainers usually ask
