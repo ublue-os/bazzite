@@ -1,4 +1,4 @@
-# [🇺🇸](https://github.com/ublue-os/bazzite/blob/main/SECURITY.md) [🇫🇷](https://github.com/ublue-os/bazzite/blob/main/SECURITY-FR.md) [🇳🇱](https://github.com/ublue-os/bazzite/blob/main/SECURITY-NL.md) [🇸🇪](https://github.com/ublue-os/bazzite/blob/main/SECURITY-SV.md) [🇹🇼](https://github.com/ublue-os/bazzite/blob/main/SECURITY-ZH-TW.md)
+# [🇺🇸](SECURITY.md) [🇫🇷](repo_content/lang/SECURITY-FR.md) [🇳🇱](repo_content/lang/SECURITY-NL.md) [🇸🇪](repo_content/lang/SECURITY-SV.md) [🇹🇼](repo_content/lang/SECURITY-ZH-TW.md)
 
 ## Expectations
 

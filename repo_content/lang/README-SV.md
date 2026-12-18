@@ -4,12 +4,12 @@
   <a href="https://bazzite.gg/">
     <picture>
       <source srcset="repo_content/Bazzite_Light.svg" media="(prefers-color-scheme: dark)">
-      <img src="repo_content/Bazzite.svg" alt="Bazzite"/>
+      <img src="../Bazzite.svg" alt="Bazzite"/>
     </picture>
   </a>
 </p>
 
-# [🇺🇸](https://github.com/ublue-os/bazzite/blob/main/README.md) [🇸🇪](https://github.com/ublue-os/bazzite/blob/main/README-SV.md)
+# [🇺🇸](../../README.md) [🇸🇪](README-SV.md)
 
 <p align="center">
   <a href="https://download.bazzite.gg/"><img src="/repo_content/download.png?raw=true" alt="Hämta Bazzite"/></a>
