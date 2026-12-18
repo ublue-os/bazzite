@@ -31,8 +31,8 @@ blocklists:
       - match-envvar:
           var: XDG_CURRENT_DESKTOP
           regex: KDE
-    # Already installed as RPMs: from the Fedora Kinoite base image, Kate from
-    # the ublue-os/main image, and KRDC from build_files/bazzite/desktop_env/configure-kde.sh
+    # Already installed as RPMs: from the Fedora Kinoite base image and Kate from
+    # the ublue-os/main image
     block:
     - org.kde.dolphin
     - org.kde.kate
@@ -42,5 +42,4 @@ blocklists:
     - org.kde.ark
     - org.kde.kfind
     - org.kde.konsole
-    - org.kde.krdc
     - org.kde.filelight
