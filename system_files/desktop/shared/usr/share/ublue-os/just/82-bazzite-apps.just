@@ -1077,13 +1077,30 @@ resilio-sync ACTION="":
     }
     install_resilio_sync() {
         just distrobox-check-fedora
-        distrobox-enter -n fedora -- bash -c 'sudo rpm --import https://linux-packages.resilio.com/resilio-sync/key.asc' && \
-        distrobox-enter -n fedora -- bash -c 'sudo wget https://raw.githubusercontent.com/ublue-os/bazzite/main/post_install_files/resilio_sync/resilio-sync.repo -O /etc/yum.repos.d/resilio-sync.repo' && \
-        distrobox-enter -n fedora -- bash -c 'sudo dnf install -y resilio-sync' && \
-        mkdir -p ~/.config/systemd/user/ && \
-        rm -f ~/.config/systemd/user/fedora-resilio-sync.service && \
-        wget https://raw.githubusercontent.com/ublue-os/bazzite/main/post_install_files/resilio_sync/fedora-resilio-sync.service -O ~/.config/systemd/user/fedora-resilio-sync.service && \
-        systemctl --user daemon-reload && \
+        distrobox-enter -n fedora -- bash -c 'sudo rpm --import https://linux-packages.resilio.com/resilio-sync/key.asc'
+        distrobox-enter -n fedora --no-tty -- sudo tee /etc/yum.repos.d/resilio-sync.repo > /dev/null <<'EOF'
+    [resilio-sync]
+    name=Resilio Sync
+    baseurl=https://linux-packages.resilio.com/resilio-sync/rpm/$basearch
+    enabled=1
+    gpgcheck=1
+    EOF
+        distrobox-enter -n fedora -- bash -c 'sudo dnf install -y resilio-sync'
+        mkdir -p ~/.config/systemd/user/
+        rm -f ~/.config/systemd/user/fedora-resilio-sync.service
+        cat > ~/.config/systemd/user/fedora-resilio-sync.service <<'EOF'
+    [Unit]
+    Description=Resilio Sync per-user service
+    After=network.target
+
+    [Service]
+    Type=simple
+    ExecStart=/usr/bin/distrobox-enter -n fedora -- /usr/bin/rslsync --nodaemon
+
+    [Install]
+    WantedBy=default.target
+    EOF
+        systemctl --user daemon-reload
         systemctl enable --user --now fedora-resilio-sync.service
     }
     uninstall_resilio_sync() {
