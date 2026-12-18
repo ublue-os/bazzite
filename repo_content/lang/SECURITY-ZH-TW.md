@@ -1,4 +1,4 @@
-# [🇺🇸](https://github.com/ublue-os/bazzite/blob/main/SECURITY.md) [🇫🇷](https://github.com/ublue-os/bazzite/blob/main/SECURITY-FR.md) [🇳🇱](https://github.com/ublue-os/bazzite/blob/main/SECURITY-NL.md)
+# [🇺🇸](../../SECURITY.md) [🇫🇷](SECURITY-FR.md) [🇳🇱](SECURITY-NL.md)
 
 ## 預期
 
