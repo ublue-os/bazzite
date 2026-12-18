@@ -1,5 +1,20 @@
 #!/usr/bin/env bash
 
+# For the Flatpak, Sunshine runs this through flatpak-spawn --host. Use the
+# session's runtime dir, Wayland socket and bus instead of assuming UID 1000 and
+# wayland-0.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [[ -z "${WAYLAND_DISPLAY:-}" || ! -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; then
+  for sock in "${XDG_RUNTIME_DIR}"/wayland-[0-9]*; do
+    if [[ -S "$sock" ]]; then
+      export WAYLAND_DISPLAY="${sock##*/}"
+      break
+    fi
+  done
+fi
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+export QT_QPA_PLATFORM=wayland
+
 NOMONCONF="${HOME}/.config/bazzite/disable-other-monitors"
 SUNSHINE_FLATPAK_CONF="${HOME}/.var/app/dev.lizardbyte.app.Sunshine/config/sunshine/sunshine.conf"
 SUNSHINE_CONF="${HOME}/.config/sunshine/sunshine.conf"
@@ -25,5 +40,5 @@ else
   echo "No Sunshine config file found!"
   exit 1
 fi
+# Without output_name, Sunshine captures its default display again
 sed -i '/^output_name/d' "$CONF"
-echo "output_name = ${output}" >> "$CONF"
