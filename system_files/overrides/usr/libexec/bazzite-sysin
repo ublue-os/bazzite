@@ -5,7 +5,9 @@
 # Prints the booted bazzite image version/tags (date tag + variant such as
 # amd/nvidia/nvidia-open/deck) plus the hardware maintainers usually ask
 # for: motherboard, wifi/bt chipsets, RAM, disks, GPU. Output is wrapped in
-# a markdown code fence so it can be pasted straight into Discord.
+# a markdown code fence so it can be pasted straight into Discord, and the
+# same text is copied to the clipboard (wl-copy on Wayland, xclip/xsel on
+# X11, OSC 52 over ssh) so the user can just Ctrl+V.
 #
 # Aliased as `sysin` (primary, public-facing) and `ahfuck` (easter egg)
 # in /etc/profile.d and fish vendor_conf.d.
@@ -57,18 +59,59 @@ disks="$(lsblk -d -o NAME,SIZE,MODEL,TYPE 2>/dev/null | tail -n +2 || true)"
 kernel="$(uname -r)"
 
 # --- report --------------------------------------------------------------------
-{
-    printf '```\n'
-    printf 'bazzite version : %s\n' "$ver"
-    printf 'image           : %s\n' "$img"
-    printf 'kernel          : %s\n' "$kernel"
-    printf 'device          : %s %s\n' "$oem" "$oem_name"
-    printf 'motherboard     : %s %s (BIOS %s)\n' "$mb_vendor" "$mb_name" "$bios"
-    printf 'cpu             : %s (%s cores)\n' "$cpu" "$cores"
-    printf 'ram             : %s GB\n' "$mem_gb"
-    printf 'gpu             :\n%s\n' "$gpu"
-    printf 'wifi            : %s\n' "$wifi"
-    printf 'bluetooth       : %s\n' "$bt"
-    printf 'disks           :\n%s\n' "$disks"
-    printf '```\n'
-}
+# NOTE: the fence lines use double quotes with escaped backticks; a bare
+# backtick inside "..." would be parsed as command substitution in bash.
+report="$(
+    printf "\`\`\`\n"
+    printf "bazzite version : %s\n" "$ver"
+    printf "image           : %s\n" "$img"
+    printf "kernel          : %s\n" "$kernel"
+    printf "device          : %s %s\n" "$oem" "$oem_name"
+    printf "motherboard     : %s %s (BIOS %s)\n" "$mb_vendor" "$mb_name" "$bios"
+    printf "cpu             : %s (%s cores)\n" "$cpu" "$cores"
+    printf "ram             : %s GB\n" "$mem_gb"
+    printf "gpu             :\n%s\n" "$gpu"
+    printf "wifi            : %s\n" "$wifi"
+    printf "bluetooth       : %s\n" "$bt"
+    printf "disks           :\n%s\n" "$disks"
+    printf "\`\`\`\n"
+)"
+
+# display in the terminal
+printf "%s\n" "$report"
+
+# --- clipboard -----------------------------------------------------------------
+# Same text to the clipboard so the user can Ctrl+V right after.
+# Wayland (GNOME + KDE Plasma): wl-copy, shipped in the ublue-os base images.
+# X11 sessions: xclip/xsel ( unreliable on Wayland via XWayland, hence the
+# session check). Over ssh there is no local session, so fall back to OSC 52
+# and let the user's local terminal set its own clipboard.
+copied=""
+if [[ -n "${WAYLAND_DISPLAY:-}" ]] && command -v wl-copy >/dev/null 2>&1; then
+    if printf "%s" "$report" | wl-copy; then copied="yes"; fi
+elif [[ "${XDG_SESSION_TYPE:-}" != "wayland" ]]; then
+    if command -v xclip >/dev/null 2>&1 && printf "%s" "$report" | xclip -selection clipboard; then
+        copied="yes"
+    elif command -v xsel >/dev/null 2>&1 && printf "%s" "$report" | xsel --clipboard --input; then
+        copied="yes"
+    fi
+fi
+
+if [[ -z "$copied" ]]; then
+    # No local clipboard (e.g. ssh): OSC 52, honored by most modern terminals
+    # (Konsole, kitty, Alacritty, Wezterm, foot, ...). Sent to the tty so it
+    # does not pollute piped stdout.
+    osc52="$(printf "\033]52;c;%s\007" "$(printf "%s" "$report" | base64 -w0)")"
+    # Prefer the tty so piped stdout stays clean; fall back to stdout when
+    # there is no controlling terminal.
+    if ! printf "%s" "$osc52" > /dev/tty 2>/dev/null; then
+        printf "%s" "$osc52"
+    fi
+    copied="maybe"  # we cannot know whether the terminal honored OSC 52
+fi
+
+case "$copied" in
+    yes)   printf "(report copied to clipboard - Ctrl+V to paste)\n" ;;
+    maybe) printf "(report sent to the terminal clipboard via OSC 52 - Ctrl+V if your terminal supports it)\n" ;;
+    *)     printf "(no clipboard tool found - install wl-clipboard or xclip to also copy the report)\n" ;;
+esac
