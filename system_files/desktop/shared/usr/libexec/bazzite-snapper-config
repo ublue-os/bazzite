@@ -47,7 +47,9 @@ if [ -z "$1" ] || [ "$1" == "enable" ]; then
 
         # Launch btrfs assistant so people can change the settings
         zenity --info --text="Please change retention settings to what you want in the Snapper Settings tab in btrfs-assistant. Deleted data that still exist in a snapshot will still use disk space!"
-        btrfs-assistant-launcher &
+        # Launch through the desktop entry: it starts the pkexec launcher on
+        # btrfs-assistant 2.x and the program itself on 3.x
+        setsid -f gtk-launch btrfs-assistant.desktop >/dev/null 2>&1
     fi
 elif [ "$1" == "clean" ]; then
     cleanup_snapper
