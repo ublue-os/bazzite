@@ -63,13 +63,13 @@ rm %{buildroot}%{_sysconfdir}/xdg/autostart/setup-kwallet.desktop
 rm -rf %{buildroot}%{_datadir}/applications/steam/steamos-nested-desktop
 rm %{buildroot}%{_datadir}/applications/org.mozilla.firefox.desktop
 rm %{buildroot}%{_datadir}/kio/servicemenus/steam.desktop
+rm %{buildroot}%{_datadir}/X11/xorg.conf.d/99-pointer.conf
 rm %{buildroot}%{_datadir}/icons/hicolor/scalable/places/distributor-logo.svg
 rm %{buildroot}%{_sysconfdir}/profile.d/kde.sh
 rm %{buildroot}%{_sysconfdir}/sddm.conf.d/steamdeck.conf
 rm %{buildroot}%{_sysconfdir}/skel/Desktop/Return.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/kded5rc
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/ibus.desktop
-rm %{buildroot}%{_sysconfdir}/xdg/autostart/jupiter-plasma-bootstrap.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/steam.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/kcminputrc
 rm %{buildroot}%{_sysconfdir}/xdg/kwinrulesrc
