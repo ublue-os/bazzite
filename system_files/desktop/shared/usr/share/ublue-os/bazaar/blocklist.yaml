@@ -1,11 +1,19 @@
+# Flatpaks hidden from Bazaar search and browse results.
+# Each entry says why it is hidden. Most of these apps already ship in the
+# image as system packages, so a Flatpak copy would be a duplicate.
 blocklists:
   - priority: 0
     block:
+    # Bazaar itself ships as an RPM (build_files/bazzite/07-install-packages.sh)
     - io.github.kolunmi.Bazaar
+    # Steam and Lutris ship as RPMs (build_files/bazzite/08-install-steam-lutris.sh)
     - com.valvesoftware.Steam
     - net.lutris.Lutris
+    # Terminal editors: install them with Homebrew instead
     - io.neovim.nvim
+    # Vim ships as an RPM (build_files/bazzite/07-install-packages.sh)
     - org.vim.Vim
+    # Terminal editors: install them with Homebrew instead
     - io.github.zyedidia.micro
     - com.helix_editor.Helix
 
@@ -15,6 +23,7 @@ blocklists:
           var: XDG_CURRENT_DESKTOP
           regex: GNOME
     block:
+    # Ptyxis is the default terminal in the Silverblue base image
     - app.devsuite.Ptyxis
 
   - priority: 0
@@ -22,6 +31,8 @@ blocklists:
       - match-envvar:
           var: XDG_CURRENT_DESKTOP
           regex: KDE
+    # Already installed as RPMs: from the Fedora Kinoite base image, Kate from
+    # the ublue-os/main image, and KRDC from build_files/bazzite/desktop_env/configure-kde.sh
     block:
     - org.kde.dolphin
     - org.kde.kate

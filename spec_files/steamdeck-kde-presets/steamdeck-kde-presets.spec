@@ -22,7 +22,7 @@ Patch3:         bazzite_logo.patch
 Patch4:         ublue.patch
 Patch5:         splash.patch
 Patch6:         0001-steam-virtual-keyboard.patch
-Patch6:         vapor-metadata.patch
+Patch7:         vapor-metadata.patch
 
 Requires:       kde-filesystem
 
@@ -53,6 +53,11 @@ cp -rv etc/* %{buildroot}%{_sysconfdir}
 mv %{buildroot}%{_datadir}/icons/hicolor/scalable/places/distributor-logo-steamdeck.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck.svg
 cp %{SOURCE1} %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck-le.svg
 cp %{SOURCE3} %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/plasmarc
+# Let the Vapor Plasma style follow the system color scheme so it picks up
+# accent colors (including "accent color from wallpaper"). The bundled colors
+# file pins Plasma to fixed colors; it matches Vapor.colors, so nothing changes
+# for users who keep the default accent.
+rm %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/colors
 cp %{SOURCE4} %{buildroot}%{_sysconfdir}/xdg/kwinrc
 rm -rf %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
 mv %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.deck.desktop %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
@@ -68,7 +73,6 @@ rm %{buildroot}%{_sysconfdir}/xdg/kcm-about-distrorc
 rm %{buildroot}%{_sysconfdir}/xdg/kded5rc
 rm %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop/contents/splash/images/deck_logo.svgz
 rm %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vgui.desktop/contents/splash/images/deck_logo.svgz
-rm %{buildroot}%{_sysconfdir}/xdg/autostart/jupiter-plasma-bootstrap.desktop
 rm %{buildroot}%{_bindir}/steamos-setup-kwallet
 rm -rf %{buildroot}%{_prefix}/lib/steamos
 rm -rf %{buildroot}%{_prefix}/lib/systemd
@@ -109,6 +113,7 @@ cp %{SOURCE2} %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vgui.deskto
 %{_bindir}/steamos-nested-desktop
 %{_prefix}/lib/udev/rules.d/99-kwin-ignore-tablet-mode.rules
 %{_datadir}/applications/steam/steamos-nested-desktop
+%{_datadir}/X11/xorg.conf.d/99-pointer.conf
 %{_datadir}/icons/*
 %{_datadir}/konsole/*
 %{_datadir}/kio/servicemenus/steam.desktop

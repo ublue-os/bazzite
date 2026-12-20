@@ -50,21 +50,26 @@ cp usr/bin/steamos-add-to-steam %{buildroot}%{_bindir}/steamos-add-to-steam
 mv %{buildroot}%{_datadir}/icons/hicolor/scalable/places/distributor-logo-steamdeck.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck.svg
 cp %{SOURCE2} %{buildroot}%{_datadir}/icons/hicolor/scalable/places/steamdeck-le.svg
 cp %{SOURCE4} %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/plasmarc
+# Let the Vapor Plasma style follow the system color scheme so it picks up
+# accent colors (including "accent color from wallpaper"). The bundled colors
+# file pins Plasma to fixed colors; it matches Vapor.colors, so nothing changes
+# for users who keep the default accent.
+rm %{buildroot}%{_datadir}/plasma/desktoptheme/Vapor/colors
 rm -rf %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
 mv %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.deck.desktop %{buildroot}%{_datadir}/plasma/look-and-feel/com.valve.vapor.desktop
 # Remove unneeded files
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/defaultbrightness.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/setup-kwallet.desktop
-rm %{buildroot}%{_datadir}/applications/steam/steamos-nested-desktop
+rm -rf %{buildroot}%{_datadir}/applications/steam/steamos-nested-desktop
 rm %{buildroot}%{_datadir}/applications/org.mozilla.firefox.desktop
 rm %{buildroot}%{_datadir}/kio/servicemenus/steam.desktop
+rm %{buildroot}%{_datadir}/X11/xorg.conf.d/99-pointer.conf
 rm %{buildroot}%{_datadir}/icons/hicolor/scalable/places/distributor-logo.svg
 rm %{buildroot}%{_sysconfdir}/profile.d/kde.sh
 rm %{buildroot}%{_sysconfdir}/sddm.conf.d/steamdeck.conf
 rm %{buildroot}%{_sysconfdir}/skel/Desktop/Return.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/kded5rc
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/ibus.desktop
-rm %{buildroot}%{_sysconfdir}/xdg/autostart/jupiter-plasma-bootstrap.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/autostart/steam.desktop
 rm %{buildroot}%{_sysconfdir}/xdg/kcminputrc
 rm %{buildroot}%{_sysconfdir}/xdg/kwinrulesrc

@@ -32,6 +32,24 @@ screens:
   - title: "Install Applications"
     description: "Get and configure software"
     actions:
+      - id: "amethyst-mod-manager"
+        title: "Amethyst Mod Manager"
+        description: "A powerful MO2-like mod manager which supports many games."
+        default: false
+        status_script: "ujust install-amethyst-mod-manager status"
+        options:
+          - id: "install"
+            label: "Install Amethyst Mod Manager"
+            script: 'ujust install-amethyst-mod-manager install; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "install-beta"
+            label: "Install AMM (Beta)"
+            script: 'ujust install-amethyst-mod-manager install-beta; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "add-to-steam"
+            label: "Add AMM to Steam and make it available in Gaming Mode"
+            script: "ujust install-amethyst-mod-manager add-to-steam"
+          - id: "uninstall"
+            label: "Uninstall AMM and remove its Flatpak remote"
+            script: 'ujust install-amethyst-mod-manager uninstall; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "android-platform-tools"
         title: "Android Platform Tools"
         description: "Command-line tools for interfacing with the Android operating system — intalled using Brew."
@@ -712,28 +730,33 @@ screens:
           - id: "disable"
             label: "Disable Autoupgrading DLSS"
             script: "ujust global-dlss disable"
-      - id: "global-fsr4-rdna3"
-        title: "Enable globally upgrading FSR3.1+ to FSR4 — for RDNA3 graphics cards"
-        description: "Toggle upscaling autoupgrades, specific to the RDNA3 architecture (e.g. 7000 series). Requires a custom edition of Proton with this feature."
-        default: false
-        options:
-          - id: "enable"
-            label: "Enable Autoupgrading FSR (RDNA3)"
-            script: "ujust global-fsr4-rdna3 enable"
-          - id: "disable"
-            label: "Disable Autoupgrading FSR (RDNA3)"
-            script: "ujust global-fsr4-rdna3 disable"
       - id: "global-fsr4"
-        title: "Enable globally upgrading FSR3.1+ to FSR4 — for RDNA4 graphics cards"
-        description: "Toggle automated version upgrades for upscaling. Requires Proton 10 or above, Proton-GE 10-25+ or another edition with this feature."
+        title: "Configure FSR 4 Upscaling"
+        description: "Set up global FSR 4 upscaling for compatible Proton games. Install FSR 4.1.2 from an AMD driver download, and specify which FSR model to us on your hardware. Configure frame generation separately for each game."
         default: false
+        status_script: "ujust global-fsr4 status portal"
         options:
+          - id: "setup"
+            label: "Set Up FSR 4 (Guided)"
+            script: 'ujust global-fsr4; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "extract"
+            label: "Install FSR 4.1.2 Provider"
+            script: 'ujust global-fsr4 extract; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
           - id: "enable"
-            label: "Enable Autoupgrading FSR"
-            script: "ujust global-fsr4 enable"
+            label: "Enable Installed Provider for Proton Games"
+            script: 'ujust global-fsr4 enable-local; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "enable-manifest"
+            label: "Let Proton Manage the Provider"
+            script: 'ujust global-fsr4 enable-manifest; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "select-model"
+            label: "Choose or Change Upscaling Model"
+            script: 'ujust global-fsr4 select-model; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
+          - id: "flatpak-permissions"
+            label: "Allow Flatpak Launchers to Read Provider"
+            script: 'ujust global-fsr4 flatpak-permissions; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
           - id: "disable"
-            label: "Disable Autoupgrading FSR"
-            script: "ujust global-fsr4 disable"
+            label: "Remove Global FSR 4 Overrides"
+            script: 'ujust global-fsr4 disable; status=$?; echo; echo "Press Enter to close..."; read -r _; exit $status'
       - id: "configure-amd-hdmi21"
         title: "Enable HDMI 2.1 for AMD graphics cards"
         description: "Set a kernel argument for booting AMD graphics with additional functionality. Currently, this may induce flickering and/or signal instability to some displays."
@@ -988,5 +1011,3 @@ screens:
         description: "Use the current parameters to generate a new GRUB configuration file. This will probe again for a Windows installation to appear as a boot option."
         default: false
         script: "ujust regenerate-grub"
-
-        

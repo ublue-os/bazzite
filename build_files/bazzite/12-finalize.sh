@@ -96,6 +96,7 @@ import "/usr/share/ublue-os/just/96-bazzite-anticheat.just"
 import "/usr/share/ublue-os/just/97-bazzite-punktfunk.just"
 import "/usr/share/ublue-os/just/98-bazzite-htpc-auto-hdr.just"
 import "/usr/share/ublue-os/just/99-bazzite-bios.just"
+import "/usr/share/ublue-os/just/99-bazzite-fsr4.just"
 EOF
 
 # -- Handle Silverblue dconf overrides --

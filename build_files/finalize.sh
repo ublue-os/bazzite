@@ -260,8 +260,8 @@ assign_chunk bazzite-desktop-helpers monthly \
 assign_chunk bazzite-shell-config quarterly \
     /etc/profile.d/{askpass,bazzite-neofetch,open,verify_motd}.sh \
     /usr/libexec/ublue-motd \
-    /usr/share/fish/functions/fish_{greeting,prompt}.fish \
-    /usr/share/fish/vendor_conf.d/bazzite-neofetch.fish
+    /usr/share/fish/vendor_functions.d/fish_{greeting,prompt}.fish \
+    /usr/share/fish/vendor_conf.d/{bazzite-neofetch,bazzite-verify-image}.fish
 
 assign_chunk bazzite-repos weekly \
     /etc/yum.repos.d \
