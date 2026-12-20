@@ -1,6 +1,6 @@
 # vim: set ft=make :
 
-# Check BIOS settings that matter for gaming: Above 4G decoding, ReBAR (Resizable BAR), and more.
+# Check BIOS and hardware settings that matter for gaming: Above 4G decoding, ReBAR, CPU scaling, clocksource, PCIe link width, and more. The memory speed (XMP/EXPO) and channel checks need root: run 'sudo ujust check-bios' to include them.
 [group("gaming")]
 check-bios:
     #!/usr/bin/bash
@@ -72,6 +72,58 @@ check-bios:
             done < <(nvidia-smi --query-gpu=pci.bus_id,memory.total --format=csv,noheader,nounits 2>/dev/null)
         fi
         [[ "$VRAM_SIZE" =~ ^[0-9]+$ ]] || VRAM_SIZE=0
+    }
+
+    # Best-effort memory channel identifier from a DMI locator string, e.g. "A"
+    # from "ChannelA-DIMM0" or "0" from "CHANNEL 0". Prints nothing when no
+    # channel can be determined; locator naming is vendor-specific.
+    channel_of() {
+        local s="${1^^}" re
+        re='CHANNEL[-_ ]?([A-Z0-9]+)'
+        if [[ "$s" =~ $re ]]; then
+            printf '%s' "${BASH_REMATCH[1]}"
+            return
+        fi
+        re='DIMM?[-_ ]?([AB])[0-9]*'
+        if [[ "$s" =~ $re ]]; then
+            printf '%s' "${BASH_REMATCH[1]}"
+        fi
+    }
+
+    # Parse dmidecode type 17 (Memory Device) into parallel arrays describing
+    # the populated DIMMs: MEM_SIZE, MEM_RATED and MEM_CONF (speed strings),
+    # MEM_LOC (locator + bank locator text).
+    MEM_SIZE=(); MEM_RATED=(); MEM_CONF=(); MEM_LOC=()
+    parse_memory_dmi() {
+        local line field val in_dev=0
+        local cur_size="" cur_rated="" cur_conf="" cur_loc=""
+        MEM_SIZE=(); MEM_RATED=(); MEM_CONF=(); MEM_LOC=()
+        while IFS= read -r line; do
+            if [[ "$line" == "Memory Device" ]]; then
+                if (( in_dev )) && [[ -n "$cur_size" && "$cur_size" != "No Module Installed" ]]; then
+                    MEM_SIZE+=("$cur_size"); MEM_RATED+=("$cur_rated")
+                    MEM_CONF+=("$cur_conf"); MEM_LOC+=("$cur_loc")
+                fi
+                in_dev=1
+                cur_size=""; cur_rated=""; cur_conf=""; cur_loc=""
+                continue
+            fi
+            (( in_dev )) || continue
+            [[ "$line" == $'\t'* ]] || continue
+            field="${line%%:*}"
+            val="${line#*:}"
+            val="${val#"${val%%[![:space:]]*}"}"
+            case "$field" in
+                $'\tSize') cur_size="$val" ;;
+                $'\tSpeed') cur_rated="$val" ;;
+                $'\tConfigured Memory Speed'|$'\tConfigured Clock Speed') cur_conf="$val" ;;
+                $'\tLocator'|$'\tBank Locator') cur_loc+=" $val" ;;
+            esac
+        done < <(dmidecode -t 17 2>/dev/null)
+        if (( in_dev )) && [[ -n "$cur_size" && "$cur_size" != "No Module Installed" ]]; then
+            MEM_SIZE+=("$cur_size"); MEM_RATED+=("$cur_rated")
+            MEM_CONF+=("$cur_conf"); MEM_LOC+=("$cur_loc")
+        fi
     }
 
     human_size() {
@@ -237,6 +289,152 @@ check-bios:
             fi
             ;;
     esac
+
+    # 7. CPU frequency scaling driver: amd-pstate/intel_pstate need the BIOS to
+    # expose CPPC; acpi-cpufreq usually means it doesn't (CSM/legacy boot, CPPC
+    # disabled, or a CPU too old for CPPC).
+    SCALING_DRIVER=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null)
+    case "$SCALING_DRIVER" in
+        amd-pstate*|intel_pstate|intel_cpufreq)
+            pass "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER"
+            ;;
+        acpi-cpufreq)
+            skip "CPU frequency scaling (CPPC)" "Using acpi-cpufreq. Modern Ryzen/Intel CPUs run faster with amd-pstate/intel_pstate, which need CPPC exposed by the BIOS (UEFI boot with CSM off, CPPC enabled). Older CPUs only support acpi-cpufreq."
+            ;;
+        "")
+            skip "CPU frequency scaling (CPPC)" "Could not read the scaling driver"
+            ;;
+        *)
+            skip "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER"
+            ;;
+    esac
+
+    # 8. HPET as the active clocksource can cause stutter in some games; TSC is preferred
+    CLKSOURCE=$(cat /sys/devices/system/clocksource/clocksource0/current_clocksource 2>/dev/null)
+    case "$CLKSOURCE" in
+        tsc)
+            pass "HPET clocksource" "TSC is the active clocksource, HPET is not in use"
+            ;;
+        hpet)
+            skip "HPET clocksource" "HPET is the active clocksource and can cause stutter in some games. Disable HPET in your BIOS if your CPU has a reliable TSC."
+            ;;
+        "")
+            skip "HPET clocksource" "Could not read the active clocksource"
+            ;;
+        *)
+            skip "HPET clocksource" "The active clocksource is $CLKSOURCE, not TSC"
+            ;;
+    esac
+
+    # 9. GPU PCIe link width: running below the device's max width (e.g. x8 of
+    # x16) reduces bandwidth. Link speed is deliberately not part of the
+    # verdict: it downshifts at idle due to ASPM power management.
+    if (( ${#GPU_DIRS[@]} == 0 )); then
+        skip "GPU PCIe link width" "No VGA or 3D controller found"
+    else
+        LINK_OK=0
+        LINK_BAD=()
+        LINK_UNKNOWN=()
+        for d in "${GPU_DIRS[@]}"; do
+            addr=${d##*/}
+            cur_w=$(cat "$d/current_link_width" 2>/dev/null)
+            max_w=$(cat "$d/max_link_width" 2>/dev/null)
+            if [[ "$cur_w" =~ ^[0-9]+$ && "$max_w" =~ ^[0-9]+$ ]]; then
+                if (( cur_w < max_w )); then
+                    LINK_BAD+=("$addr: x$cur_w of x$max_w")
+                else
+                    LINK_OK=$(( LINK_OK + 1 ))
+                fi
+            else
+                LINK_UNKNOWN+=("$addr")
+            fi
+        done
+        if (( ${#LINK_BAD[@]} > 0 )); then
+            DETAIL=$(printf '%s; ' "${LINK_BAD[@]}")
+            DETAIL=${DETAIL%; }
+            fail "GPU PCIe link width" "$DETAIL. Bandwidth is reduced; check the physical slot or riser, and any slot bifurcation settings in your BIOS."
+        elif (( LINK_OK > 0 )); then
+            MSG="$LINK_OK of ${#GPU_DIRS[@]} GPUs at full link width"
+            (( ${#LINK_UNKNOWN[@]} > 0 )) && MSG+=", unreadable for: ${LINK_UNKNOWN[*]}"
+            pass "GPU PCIe link width" "$MSG"
+        else
+            skip "GPU PCIe link width" "Could not read link width for any GPU (${LINK_UNKNOWN[*]})"
+        fi
+    fi
+
+    # 10./11. Memory speed (XMP/EXPO) and channel layout. DMI data requires
+    # root, so these only run when the whole recipe is run via sudo; otherwise
+    # they skip with a hint.
+    if (( EUID != 0 )); then
+        skip "Memory speed (XMP/EXPO)" "Needs root to read DMI data; run 'sudo ujust check-bios' to include the memory checks"
+        skip "Memory channels (dual-channel)" "Needs root to read DMI data; run 'sudo ujust check-bios' to include the memory checks"
+    elif ! command -v dmidecode >/dev/null 2>&1; then
+        skip "Memory speed (XMP/EXPO)" "dmidecode is not installed"
+        skip "Memory channels (dual-channel)" "dmidecode is not installed"
+    else
+        parse_memory_dmi
+        if (( ${#MEM_SIZE[@]} == 0 )); then
+            skip "Memory speed (XMP/EXPO)" "No populated memory devices found in DMI data"
+            skip "Memory channels (dual-channel)" "No populated memory devices found in DMI data"
+        else
+            # 10. Memory speed: configured vs rated speed per DIMM. Running
+            # below rated usually means an XMP/EXPO profile is not enabled,
+            # but CPU/board limits or mixed kits can also downclock memory.
+            BELOW=()
+            RATED_OK=0
+            SPEED_UNKNOWN=0
+            for i in "${!MEM_SIZE[@]}"; do
+                rated="${MEM_RATED[$i]%% *}"
+                conf="${MEM_CONF[$i]%% *}"
+                if [[ "$rated" =~ ^[0-9]+$ && "$conf" =~ ^[0-9]+$ ]]; then
+                    if (( conf < rated )); then
+                        BELOW+=("${MEM_SIZE[$i]} DIMM at ${conf} of ${rated} MT/s")
+                    else
+                        RATED_OK=$(( RATED_OK + 1 ))
+                    fi
+                else
+                    SPEED_UNKNOWN=$(( SPEED_UNKNOWN + 1 ))
+                fi
+            done
+            if (( ${#BELOW[@]} > 0 )); then
+                DETAIL=$(printf '%s; ' "${BELOW[@]}")
+                DETAIL=${DETAIL%; }
+                fail "Memory speed (XMP/EXPO)" "Memory runs below its rated speed: $DETAIL. If this is an XMP/EXPO kit, enable the profile in your BIOS; CPU or board limits and mixed kits can also downclock memory."
+            elif (( RATED_OK > 0 )); then
+                MSG="$RATED_OK of ${#MEM_SIZE[@]} populated DIMMs run at their rated speed"
+                (( SPEED_UNKNOWN > 0 )) && MSG+=", $SPEED_UNKNOWN with unknown speed"
+                pass "Memory speed (XMP/EXPO)" "$MSG"
+            else
+                skip "Memory speed (XMP/EXPO)" "Could not read rated and configured speeds from DMI data"
+            fi
+
+            # 11. Memory channels: dual-channel needs populated DIMMs on at
+            # least two channels. Locator naming is vendor-specific, so this is
+            # a best-effort parse.
+            declare -A CHAN_SEEN=()
+            CHAN_EMPTY=0
+            for i in "${!MEM_SIZE[@]}"; do
+                k=$(channel_of "${MEM_LOC[$i]}")
+                if [[ -z "$k" ]]; then
+                    CHAN_EMPTY=$(( CHAN_EMPTY + 1 ))
+                else
+                    CHAN_SEEN["$k"]=1
+                fi
+            done
+            NCHAN=${#CHAN_SEEN[@]}
+            NDIMMS=${#MEM_SIZE[@]}
+            if (( NDIMMS == 1 )); then
+                skip "Memory channels (dual-channel)" "Only one memory module is populated, so memory runs in single-channel mode. If your board has free DIMM slots, install a matching second module in the other channel for full bandwidth."
+            elif (( NCHAN >= 2 )); then
+                KEYS=$(printf '%s\n' "${!CHAN_SEEN[@]}" | sort | tr '\n' ' ')
+                pass "Memory channels (dual-channel)" "$NDIMMS modules populated across channels: ${KEYS% }"
+            elif (( NCHAN == 1 && CHAN_EMPTY == 0 )); then
+                skip "Memory channels (dual-channel)" "All $NDIMMS modules are on channel ${!CHAN_SEEN[@]}, so memory runs in single-channel mode. Move a module to the other channel for dual-channel bandwidth."
+            else
+                skip "Memory channels (dual-channel)" "Could not determine the channel layout from the DMI locators of the $NDIMMS populated modules."
+            fi
+        fi
+    fi
 
     echo
     TOTAL=$((PASSED + FAILED + SKIPPED))
