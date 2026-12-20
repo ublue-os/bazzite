@@ -1,6 +1,6 @@
 # vim: set ft=make :
 
-# Check BIOS and hardware settings that matter for gaming: Above 4G decoding, ReBAR, CPU scaling, clocksource, PCIe link width, and more. The memory speed (XMP/EXPO) and channel checks need root: run 'sudo ujust check-bios' to include them.
+# Check BIOS and hardware settings that matter for gaming: Above 4G decoding, ReBAR, CPU scaling, clocksource, PCIe link width, and more. The memory speed and channel checks need root: run 'sudo ujust check-bios' to include them.
 [group("gaming")]
 check-bios:
     #!/usr/bin/bash
@@ -75,13 +75,18 @@ check-bios:
     }
 
     # Best-effort memory channel identifier from a DMI locator string, e.g. "A"
-    # from "ChannelA-DIMM0" or "0" from "CHANNEL 0". Prints nothing when no
-    # channel can be determined; locator naming is vendor-specific.
+    # from "ChannelA-DIMM0" or "0" from "CHANNEL 0". Intel 12th gen and newer
+    # name channels per memory controller ("Controller0-ChannelA",
+    # "Controller1-ChannelA" are two different channels), so the controller is
+    # part of the key there ("C0-A"). Prints nothing when no channel can be
+    # determined; locator naming is vendor-specific.
     channel_of() {
-        local s="${1^^}" re
+        local s="${1^^}" re ctrl=""
+        re='CONTROLLER[-_ ]?([0-9]+)'
+        [[ "$s" =~ $re ]] && ctrl="C${BASH_REMATCH[1]}-"
         re='CHANNEL[-_ ]?([A-Z0-9]+)'
         if [[ "$s" =~ $re ]]; then
-            printf '%s' "${BASH_REMATCH[1]}"
+            printf '%s%s' "$ctrl" "${BASH_REMATCH[1]}"
             return
         fi
         re='DIMM?[-_ ]?([AB])[0-9]*'
@@ -178,11 +183,12 @@ check-bios:
                     continue
                     ;;
             esac
-            # Largest resizable BAR of this GPU
+            # Largest resizable BAR of this GPU. (Not "n": ujust's libcolors.sh
+            # declares n, b and u readonly, and a readonly loop variable aborts the loop.)
             RESIZE_MAX=0
-            for n in 0 1 2 3 4 5; do
-                if [[ -e "$d/resource${n}_resize" ]] && (( ${BAR_SIZES[$n]:-0} > RESIZE_MAX )); then
-                    RESIZE_MAX=${BAR_SIZES[$n]:-0}
+            for bar in 0 1 2 3 4 5; do
+                if [[ -e "$d/resource${bar}_resize" ]] && (( ${BAR_SIZES[$bar]:-0} > RESIZE_MAX )); then
+                    RESIZE_MAX=${BAR_SIZES[$bar]:-0}
                 fi
             done
             if (( RESIZE_MAX == 0 )); then
@@ -362,24 +368,27 @@ check-bios:
         fi
     fi
 
-    # 10./11. Memory speed (XMP/EXPO) and channel layout. DMI data requires
+    # 10./11. Memory speed and channel layout. DMI data requires
     # root, so these only run when the whole recipe is run via sudo; otherwise
     # they skip with a hint.
     if (( EUID != 0 )); then
-        skip "Memory speed (XMP/EXPO)" "Needs root to read DMI data; run 'sudo ujust check-bios' to include the memory checks"
+        skip "Memory speed" "Needs root to read DMI data; run 'sudo ujust check-bios' to include the memory checks"
         skip "Memory channels (dual-channel)" "Needs root to read DMI data; run 'sudo ujust check-bios' to include the memory checks"
     elif ! command -v dmidecode >/dev/null 2>&1; then
-        skip "Memory speed (XMP/EXPO)" "dmidecode is not installed"
+        skip "Memory speed" "dmidecode is not installed"
         skip "Memory channels (dual-channel)" "dmidecode is not installed"
     else
         parse_memory_dmi
         if (( ${#MEM_SIZE[@]} == 0 )); then
-            skip "Memory speed (XMP/EXPO)" "No populated memory devices found in DMI data"
+            skip "Memory speed" "No populated memory devices found in DMI data"
             skip "Memory channels (dual-channel)" "No populated memory devices found in DMI data"
         else
-            # 10. Memory speed: configured vs rated speed per DIMM. Running
-            # below rated usually means an XMP/EXPO profile is not enabled,
-            # but CPU/board limits or mixed kits can also downclock memory.
+            # 10. Memory speed: configured vs reported speed per DIMM. On many
+            # boards the DMI "Speed" field is the JEDEC speed from the SPD, not
+            # the XMP/EXPO rating, so a kit running at JEDEC with its profile
+            # off looks the same as one at full speed. This check can only
+            # catch memory running below the reported speed (CPU or board
+            # limits, four DIMMs, mixed kits), and the PASS text says so.
             BELOW=()
             RATED_OK=0
             SPEED_UNKNOWN=0
@@ -399,13 +408,14 @@ check-bios:
             if (( ${#BELOW[@]} > 0 )); then
                 DETAIL=$(printf '%s; ' "${BELOW[@]}")
                 DETAIL=${DETAIL%; }
-                fail "Memory speed (XMP/EXPO)" "Memory runs below its rated speed: $DETAIL. If this is an XMP/EXPO kit, enable the profile in your BIOS; CPU or board limits and mixed kits can also downclock memory."
+                fail "Memory speed" "Memory runs below the speed its modules report: $DETAIL. This usually comes from CPU or board limits (often with four DIMMs) or mixed kits; check the memory settings in your BIOS."
             elif (( RATED_OK > 0 )); then
-                MSG="$RATED_OK of ${#MEM_SIZE[@]} populated DIMMs run at their rated speed"
+                MSG="$RATED_OK of ${#MEM_SIZE[@]} populated DIMMs run at or above the speed they report"
                 (( SPEED_UNKNOWN > 0 )) && MSG+=", $SPEED_UNKNOWN with unknown speed"
-                pass "Memory speed (XMP/EXPO)" "$MSG"
+                MSG+=". DMI data can't show whether an XMP/EXPO profile is enabled: if your kit is rated faster, enable the profile in your BIOS."
+                pass "Memory speed" "$MSG"
             else
-                skip "Memory speed (XMP/EXPO)" "Could not read rated and configured speeds from DMI data"
+                skip "Memory speed" "Could not read rated and configured speeds from DMI data"
             fi
 
             # 11. Memory channels: dual-channel needs populated DIMMs on at
