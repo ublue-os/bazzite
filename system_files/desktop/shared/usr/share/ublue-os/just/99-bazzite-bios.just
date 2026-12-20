@@ -26,29 +26,52 @@ check-bios:
         SKIPPED=$((SKIPPED + 1))
     }
 
-    # Largest assigned BAR of a PCI device. Sets LB_SIZE.
-    # Returns 0 if a BAR was found, 1 if none are assigned, 2 if unreadable.
-    LB_SIZE=0
-    largest_bar() {
-        local dev="$1" start end size
-        LB_SIZE=0
+    # Sizes of a PCI device's six BARs, indexed by BAR number. Sets BAR_SIZES.
+    # Returns 0 if read, 1 if no BARs are assigned, 2 if unreadable.
+    BAR_SIZES=()
+    read_bar_sizes() {
+        local dev="$1" start end _flags i=0 s any=0
+        BAR_SIZES=()
         [[ -r "$dev/resource" ]] || return 2
         while read -r start end _flags; do
-            (( start == 0 && end == 0 )) && continue
-            size=$(( end - start + 1 ))
-            if (( size > LB_SIZE )); then
-                LB_SIZE=$size
+            if (( i < 6 )); then
+                if (( start == 0 && end == 0 )); then
+                    BAR_SIZES+=(0)
+                else
+                    BAR_SIZES+=( $(( end - start + 1 )) )
+                fi
             fi
+            i=$(( i + 1 ))
         done < "$dev/resource"
-        (( LB_SIZE > 0 ))
+        (( ${#BAR_SIZES[@]} > 0 )) || return 1
+        for s in "${BAR_SIZES[@]}"; do
+            (( s > 0 )) && any=1
+        done
+        (( any == 1 ))
     }
 
-    # Whether a device exposes the Resizable BAR capability. The kernel only creates
-    # world-readable resourceN_resize files for BARs that have this capability, so this
-    # works for unprivileged users too. (Reading the PCI config space directly would not:
-    # without CAP_SYS_ADMIN the kernel only returns its first 64 bytes.)
-    has_rebar_cap() {
-        compgen -G "$1/resource[0-5]_resize" >/dev/null
+    # VRAM size of a GPU in bytes, when the driver exposes it to unprivileged
+    # users. Sets VRAM_SIZE to 0 when unknown.
+    VRAM_SIZE=0
+    vram_size() {
+        local dev="$1" addr bus total
+        VRAM_SIZE=0
+        addr=${dev##*/}
+        if [[ -r "$dev/mem_info_vram_total" ]]; then
+            # AMD (amdgpu): world-readable file in the PCI device directory, in bytes
+            VRAM_SIZE=$(<"$dev/mem_info_vram_total")
+        elif command -v nvidia-smi >/dev/null 2>&1; then
+            # NVIDIA: nvidia-smi reports MiB and an 8-digit PCI domain
+            while IFS=, read -r bus total; do
+                bus=${bus//[[:space:]]/}
+                total=${total//[[:space:]]/}
+                if [[ "$bus" == "0000$addr" && "$total" =~ ^[0-9]+$ ]]; then
+                    VRAM_SIZE=$(( total * 1048576 ))
+                    break
+                fi
+            done < <(nvidia-smi --query-gpu=pci.bus_id,memory.total --format=csv,noheader,nounits 2>/dev/null)
+        fi
+        [[ "$VRAM_SIZE" =~ ^[0-9]+$ ]] || VRAM_SIZE=0
     }
 
     human_size() {
@@ -74,36 +97,58 @@ check-bios:
         [[ "$class" == 0x0300* || "$class" == 0x0302* ]] && GPU_DIRS+=("$d")
     done
 
-    # 1. ReBAR (Resizable BAR): a GPU with ReBAR on exposes a BAR as large as its VRAM
+    # 1. ReBAR (Resizable BAR): enabled when a resizable BAR is large, either
+    # >= 1 GiB or >= the GPU's VRAM when the driver reports it. The kernel only
+    # creates resourceN_resize files for BARs with the Resizable BAR capability,
+    # and their existence is visible to unprivileged users (reading the PCI config
+    # space directly would not be: without CAP_SYS_ADMIN the kernel only returns
+    # its first 64 bytes).
     REBAR_CAP_PRESENT=0
     if (( ${#GPU_DIRS[@]} == 0 )); then
         skip "ReBAR (Resizable BAR)" "No VGA or 3D controller found"
     else
         REBAR_ENABLED=0
         REBAR_FIXABLE=0
+        REBAR_UNKNOWN=0
         REBAR_DETAILS=()
         for d in "${GPU_DIRS[@]}"; do
             addr=${d##*/}
-            largest_bar "$d"
+            read_bar_sizes "$d"
             case $? in
                 2)
+                    REBAR_UNKNOWN=$(( REBAR_UNKNOWN + 1 ))
                     REBAR_DETAILS+=("$addr: unknown (resource file unreadable)")
                     continue
                     ;;
                 1)
+                    REBAR_UNKNOWN=$(( REBAR_UNKNOWN + 1 ))
                     REBAR_DETAILS+=("$addr: unknown (no BARs assigned)")
                     continue
                     ;;
             esac
-            if (( LB_SIZE >= 1073741824 )); then
-                REBAR_ENABLED=1
-                REBAR_DETAILS+=("$addr: enabled, VRAM BAR is $(human_size "$LB_SIZE")")
-            elif has_rebar_cap "$d"; then
-                REBAR_CAP_PRESENT=1
-                REBAR_FIXABLE=1
-                REBAR_DETAILS+=("$addr: supported but not enabled")
-            else
+            # Largest resizable BAR of this GPU
+            RESIZE_MAX=0
+            for n in 0 1 2 3 4 5; do
+                if [[ -e "$d/resource${n}_resize" ]] && (( ${BAR_SIZES[$n]:-0} > RESIZE_MAX )); then
+                    RESIZE_MAX=${BAR_SIZES[$n]:-0}
+                fi
+            done
+            if (( RESIZE_MAX == 0 )); then
                 REBAR_DETAILS+=("$addr: not supported")
+                continue
+            fi
+            REBAR_CAP_PRESENT=1
+            vram_size "$d"
+            if (( RESIZE_MAX >= 1073741824 )) || (( VRAM_SIZE > 0 && RESIZE_MAX >= VRAM_SIZE )); then
+                REBAR_ENABLED=1
+                REBAR_DETAILS+=("$addr: enabled, resizable BAR is $(human_size "$RESIZE_MAX")")
+            else
+                REBAR_FIXABLE=1
+                if (( VRAM_SIZE > 0 )); then
+                    REBAR_DETAILS+=("$addr: supported but not enabled (resizable BAR $(human_size "$RESIZE_MAX") of $(human_size "$VRAM_SIZE") VRAM)")
+                else
+                    REBAR_DETAILS+=("$addr: supported but not enabled (resizable BAR $(human_size "$RESIZE_MAX"))")
+                fi
             fi
         done
         DETAIL=$(printf '%s; ' "${REBAR_DETAILS[@]}")
@@ -112,8 +157,10 @@ check-bios:
             pass "ReBAR (Resizable BAR)" "$DETAIL"
         elif (( REBAR_FIXABLE )); then
             fail "ReBAR (Resizable BAR)" "Your GPU supports ReBAR but it isn't enabled. Enable 'Above 4G Decoding' and 'Re-Size BAR Support' (AMD: 'Smart Access Memory') in your BIOS. $DETAIL"
+        elif (( REBAR_UNKNOWN > 0 )); then
+            skip "ReBAR (Resizable BAR)" "Could not be determined whether ReBAR is enabled. $DETAIL"
         else
-            skip "ReBAR (Resizable BAR)" "ReBAR is not enabled. $DETAIL"
+            skip "ReBAR (Resizable BAR)" "ReBAR is not supported by this GPU. $DETAIL"
         fi
     fi
 
@@ -195,6 +242,8 @@ check-bios:
     TOTAL=$((PASSED + FAILED + SKIPPED))
     if (( FAILED > 0 )); then
         echo "${red}${bold}${FAILED} of ${TOTAL} checks failed.${normal} Fix the items above, then reboot and run this again."
+    elif (( SKIPPED > 0 )); then
+        echo "${green}${bold}No failures:${normal} ${PASSED} passed, ${SKIPPED} skipped (${TOTAL} checks in total)."
     else
         echo "${green}${bold}All ${TOTAL} checks passed.${normal}"
     fi
