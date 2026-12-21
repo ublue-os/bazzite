@@ -65,6 +65,12 @@ sed -i \
     's|grub_probe\} --target=device /`|grub_probe} --target=device /sysroot`|g' \
     /usr/bin/grub2-mkconfig
 
+# Include the cert to enroll
+for efi_dir in /usr/lib/efi/shim/*/EFI/fedora; do
+    test -f "${efi_dir}/mmx64.efi"
+    install -m 0644 /etc/pki/akmods/certs/akmods-ublue.der "${efi_dir}/akmods-ublue.der"
+done
+
 # -- Remove keep-warm service override --
 echo "==> Removing keep-warm service override..."
 rm -f /usr/lib/systemd/system/service.d/50-keep-warm.conf
