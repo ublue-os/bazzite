@@ -1185,9 +1185,12 @@ opentabletdriver ACTION="":
     }
     uninstall_opentabletdriver() {
         echo "Uninstalling OpenTabletDriver..."
-        sudo rm /etc/udev/rules.d/71-opentabletdriver.rules && \
+        sudo rm -f /etc/udev/rules.d/71-opentabletdriver.rules && \
+        sudo udevadm control --reload && \
+        sudo udevadm trigger && \
         flatpak --system remove -y flathub net.opentabletdriver.OpenTabletDriver && \
         systemctl disable --user --now opentabletdriver.service && \
+        rm -f $HOME/.config/systemd/user/opentabletdriver.service && \
         rpm-ostree kargs --delete-if-present=modprobe.blacklist=hid_uclogic --delete-if-present=modprobe.blacklist=wacom
     }
     OPTION="{{ ACTION }}"
