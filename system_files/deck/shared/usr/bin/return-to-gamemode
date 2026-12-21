@@ -2,15 +2,12 @@
 
 set -e
 
-IMAGE_INFO="/usr/share/ublue-os/image-info.json"
-BASE_IMAGE_NAME=$(jq -r '."base-image-name"' < $IMAGE_INFO)
+if [[ "${1:-}" == "--confirm" ]]; then
+    zenity --question --default-cancel \
+        --title="Return to Gaming Mode?" \
+        --text="Switching to Gaming Mode will close your desktop session and all open applications. Any unsaved work may be lost." \
+        --cancel-label="Cancel" \
+        --ok-label="Return to Gaming Mode"
+fi
 
-#if [[ "$(steamosctl get-default-login-mode)" == desktop ]]; then
-  steamosctl switch-to-game-mode
-#else
-#  if [[ "$BASE_IMAGE_NAME" == "kinoite" ]]; then
-#    qdbus org.kde.Shutdown /Shutdown org.kde.Shutdown.logout
-#  else
-#    gnome-session-quit --logout --no-prompt
-#  fi
-#fi
+exec steamosctl switch-to-game-mode
