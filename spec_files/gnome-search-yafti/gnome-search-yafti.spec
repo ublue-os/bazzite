@@ -1,5 +1,4 @@
-%global majmin_ver 1.0.0
-
+%global majmin_ver 1.1.1
 Name:           gnome-search-yafti
 Version:        %{majmin_ver}
 Release:        1%{?dist}
@@ -16,9 +15,10 @@ Requires:       python3
 Requires:       python3-gobject
 Requires:       python3-pydbus
 Requires:       python3-pyyaml
+Requires:       (bazzite-portal >= 0.9.5 or bazzite-portal-nightly)
 
 %description
-A GNOME Shell Search Provider that integrates Yafti (Bazzite Portal) actions
+A GNOME Shell Search Provider that integrates Bazzite Portal actions
 directly into the GNOME Shell overview.
 
 %prep
@@ -45,6 +45,12 @@ install -p -m 0644 src/io.github.ublue_os.yafti.search-provider.ini %{buildroot}
 %{_datadir}/gnome-shell/search-providers/io.github.ublue_os.yafti.search-provider.ini
 
 %changelog
+* Mon Dec 14 2026 Alex Shek <hms.starryfish@gmail.com> - 1.1.1-1
+- Bump for CI fixes
+
+* Mon Dec 14 2026 Alex Shek <hms.starryfish@gmail.com> - 1.1.0-1
+- Bump version to release as 1.1.0, Support for new Bazzite Portal
+
 * Tue Jul 14 2026 Alex Shek <hms.starryfish@gmail.com> - 1.0.0-1
 - Bump version to release as 1.0.0
 
