@@ -1,0 +1,7 @@
+{
+  "title": "Changes to KRDC on Bazzite",
+  "seeMoreUrl": "appstream://org.kde.krdc",
+  "seeMoreLabel": "Install KRDC Flatpak",
+  "body": "KRDC has been removed from the Bazzite image in favor of the Flatpak from Flathub.\n\nIf you use KRDC for remote desktop, install the KRDC Flatpak instead.",
+  "if": "[[ ${XDG_CURRENT_DESKTOP:-} == *KDE* ]] && [[ -e $HOME/.config/krdcrc || -e $HOME/.local/state/krdcstaterc || -d $HOME/.local/share/krdc ]] && ! flatpak info org.kde.krdc &>/dev/null"
+}
