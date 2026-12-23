@@ -23,6 +23,7 @@ Patch4:         ublue.patch
 Patch5:         splash.patch
 Patch6:         0001-steam-virtual-keyboard.patch
 Patch7:         vapor-metadata.patch
+Patch8:         nested-desktop-safe-cleanup.patch
 
 Requires:       kde-filesystem
 
