@@ -1,0 +1,2 @@
+# Disable wakeup from the Steam Frame wireless adapter
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="28de", ATTR{idProduct}=="2432", ATTR{power/wakeup}="disabled"
