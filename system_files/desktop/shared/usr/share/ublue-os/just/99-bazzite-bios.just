@@ -301,7 +301,22 @@ check-bios:
     # disabled, or a CPU too old for CPPC).
     SCALING_DRIVER=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver 2>/dev/null)
     case "$SCALING_DRIVER" in
-        amd-pstate*|intel_pstate|intel_cpufreq)
+        amd-pstate*)
+            # amd-pstate mode: active boosts more aggressively than passive
+            PSTATE_MODE=$(cat /sys/devices/system/cpu/amd_pstate/status 2>/dev/null)
+            case "$PSTATE_MODE" in
+                passive)
+                    skip "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER in passive mode, which boosts less aggressively than active mode. Active mode is selected with the amd_pstate=active kernel argument and needs CPPC exposed by the BIOS."
+                    ;;
+                "")
+                    pass "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER (mode unreadable)"
+                    ;;
+                *)
+                    pass "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER ($PSTATE_MODE mode)"
+                    ;;
+            esac
+            ;;
+        intel_pstate|intel_cpufreq)
             pass "CPU frequency scaling (CPPC)" "Using $SCALING_DRIVER"
             ;;
         acpi-cpufreq)
@@ -315,7 +330,20 @@ check-bios:
             ;;
     esac
 
-    # 8. HPET as the active clocksource can cause stutter in some games; TSC is preferred
+    # 8. CPU boost (turbo): disabled boost costs a lot of single-thread
+    # performance. Can be turned off in the BIOS, by a kernel argument, or by
+    # the driver (intel_pstate no_turbo); not all drivers expose a boost file.
+    BOOST=$(cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null)
+    NO_TURBO=$(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null)
+    if [[ "$BOOST" == "1" || "$NO_TURBO" == "0" ]]; then
+        pass "CPU boost (turbo)" "CPU boost is enabled"
+    elif [[ "$BOOST" == "0" || "$NO_TURBO" == "1" ]]; then
+        skip "CPU boost (turbo)" "CPU boost is disabled, which costs single-thread performance. Enable turbo/boost in your BIOS; it can also be disabled deliberately for thermals or battery life."
+    else
+        skip "CPU boost (turbo)" "Could not read the boost state (not exposed by this driver)"
+    fi
+
+    # 9. HPET as the active clocksource can cause stutter in some games; TSC is preferred
     CLKSOURCE=$(cat /sys/devices/system/clocksource/clocksource0/current_clocksource 2>/dev/null)
     case "$CLKSOURCE" in
         tsc)
@@ -332,7 +360,7 @@ check-bios:
             ;;
     esac
 
-    # 9. GPU PCIe link width: running below the device's max width (e.g. x8 of
+    # 10. GPU PCIe link width: running below the device's max width (e.g. x8 of
     # x16) reduces bandwidth. Link speed is deliberately not part of the
     # verdict: it downshifts at idle due to ASPM power management.
     if (( ${#GPU_DIRS[@]} == 0 )); then
@@ -368,7 +396,113 @@ check-bios:
         fi
     fi
 
-    # 10./11. Memory speed and channel layout. DMI data requires
+    # 11. GPU DPM performance level (AMD): a tuning tool can leave the GPU
+    # clock-capped with nothing wrong in the BIOS. Not exposed on NVIDIA/Intel.
+    if (( ${#GPU_DIRS[@]} == 0 )); then
+        skip "GPU DPM performance level" "No VGA or 3D controller found"
+    else
+        DPM_LOW=()
+        DPM_OK=0
+        DPM_OTHER=()
+        DPM_UNKNOWN=()
+        for d in "${GPU_DIRS[@]}"; do
+            addr=${d##*/}
+            DPM_FILE=""
+            for f in "$d/power_dpm_force_performance_level" "$d"/drm/card*/device/power_dpm_force_performance_level; do
+                if [[ -r "$f" ]]; then
+                    DPM_FILE="$f"
+                    break
+                fi
+            done
+            if [[ -z "$DPM_FILE" ]]; then
+                DPM_UNKNOWN+=("$addr")
+                continue
+            fi
+            DPM_LEVEL=$(<"$DPM_FILE")
+            case "$DPM_LEVEL" in
+                auto|high)
+                    DPM_OK=$(( DPM_OK + 1 ))
+                    ;;
+                low)
+                    DPM_LOW+=("$addr: $DPM_FILE")
+                    ;;
+                *)
+                    DPM_OTHER+=("$addr: $DPM_LEVEL")
+                    ;;
+            esac
+        done
+        if (( ${#DPM_LOW[@]} > 0 )); then
+            DETAIL=$(printf '%s; ' "${DPM_LOW[@]}")
+            DETAIL=${DETAIL%; }
+            fail "GPU DPM performance level" "GPU clocks are capped by a forced 'low' performance level ($DETAIL). Reset each with: echo auto | sudo tee <file>"
+        elif (( DPM_OK > 0 )); then
+            MSG="$DPM_OK of ${#GPU_DIRS[@]} GPUs at automatic/high DPM level"
+            (( ${#DPM_OTHER[@]} > 0 )) && MSG+="; other levels: ${DPM_OTHER[*]}"
+            (( ${#DPM_UNKNOWN[@]} > 0 )) && MSG+=", not exposed for: ${DPM_UNKNOWN[*]}"
+            pass "GPU DPM performance level" "$MSG"
+        elif (( ${#DPM_OTHER[@]} > 0 )); then
+            skip "GPU DPM performance level" "Non-standard DPM level: ${DPM_OTHER[*]} (manual overclocking?)"
+        else
+            skip "GPU DPM performance level" "Not exposed by the driver for any GPU (${DPM_UNKNOWN[*]}), which is normal on NVIDIA/Intel"
+        fi
+    fi
+
+    # 12. NVMe PCIe link: a drive negotiated below its max width or generation
+    # means slower load times. Speed can read low at idle due to ASPM, so a
+    # speed-only mismatch skips with a caveat instead of failing.
+    NVME_DIRS=()
+    for d in /sys/bus/pci/devices/*; do
+        class=$(cat "$d/class" 2>/dev/null)
+        [[ "$class" == 0x0108* ]] && NVME_DIRS+=("$d")
+    done
+    if (( ${#NVME_DIRS[@]} == 0 )); then
+        skip "NVMe PCIe link" "No NVMe controller found"
+    else
+        NVME_OK=0
+        NVME_SLOW=()
+        NVME_BAD=()
+        NVME_UNKNOWN=()
+        for d in "${NVME_DIRS[@]}"; do
+            addr=${d##*/}
+            cur_w=$(cat "$d/current_link_width" 2>/dev/null)
+            max_w=$(cat "$d/max_link_width" 2>/dev/null)
+            cur_s=$(cat "$d/current_link_speed" 2>/dev/null)
+            max_s=$(cat "$d/max_link_speed" 2>/dev/null)
+            if [[ ! "$cur_w" =~ ^[0-9]+$ || ! "$max_w" =~ ^[0-9]+$ ]]; then
+                NVME_UNKNOWN+=("$addr")
+                continue
+            fi
+            if (( cur_w < max_w )); then
+                NVME_BAD+=("$addr: x$cur_w of x$max_w")
+                continue
+            fi
+            # Link speed as integer GT/s (2.5/5/8/16/32 -> 2/5/8/16/32)
+            cur_g=${cur_s%%.*}
+            max_g=${max_s%%.*}
+            if [[ "$cur_g" =~ ^[0-9]+$ && "$max_g" =~ ^[0-9]+$ ]] && (( cur_g < max_g )); then
+                NVME_SLOW+=("$addr: ${cur_s%% *} GT/s of ${max_s%% *} GT/s")
+            else
+                NVME_OK=$(( NVME_OK + 1 ))
+            fi
+        done
+        if (( ${#NVME_BAD[@]} > 0 )); then
+            DETAIL=$(printf '%s; ' "${NVME_BAD[@]}")
+            DETAIL=${DETAIL%; }
+            fail "NVMe PCIe link" "$DETAIL. Check the slot and any bifurcation settings in your BIOS."
+        elif (( ${#NVME_SLOW[@]} > 0 )); then
+            DETAIL=$(printf '%s; ' "${NVME_SLOW[@]}")
+            DETAIL=${DETAIL%; }
+            skip "NVMe PCIe link" "Negotiated below max speed: $DETAIL. This can be idle power saving (ASPM); if it stays low under load, check the slot and BIOS PCIe settings."
+        elif (( NVME_OK > 0 )); then
+            MSG="$NVME_OK of ${#NVME_DIRS[@]} NVMe drives at full link width and speed"
+            (( ${#NVME_UNKNOWN[@]} > 0 )) && MSG+=", unreadable for: ${NVME_UNKNOWN[*]}"
+            pass "NVMe PCIe link" "$MSG"
+        else
+            skip "NVMe PCIe link" "Could not read link status for any NVMe drive (${NVME_UNKNOWN[*]})"
+        fi
+    fi
+
+    # 13./14. Memory speed and channel layout. DMI data requires
     # root, so these only run when the whole recipe is run via sudo; otherwise
     # they skip with a hint.
     if (( EUID != 0 )); then
@@ -383,7 +517,7 @@ check-bios:
             skip "Memory speed" "No populated memory devices found in DMI data"
             skip "Memory channels (dual-channel)" "No populated memory devices found in DMI data"
         else
-            # 10. Memory speed: configured vs reported speed per DIMM. On many
+            # 13. Memory speed: configured vs reported speed per DIMM. On many
             # boards the DMI "Speed" field is the JEDEC speed from the SPD, not
             # the XMP/EXPO rating, so a kit running at JEDEC with its profile
             # off looks the same as one at full speed. This check can only
@@ -418,7 +552,7 @@ check-bios:
                 skip "Memory speed" "Could not read rated and configured speeds from DMI data"
             fi
 
-            # 11. Memory channels: dual-channel needs populated DIMMs on at
+            # 14. Memory channels: dual-channel needs populated DIMMs on at
             # least two channels. Locator naming is vendor-specific, so this is
             # a best-effort parse.
             declare -A CHAN_SEEN=()
