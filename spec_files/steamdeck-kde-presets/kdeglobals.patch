@@ -1,6 +1,6 @@
 --- a/etc/xdg/kdeglobals
 +++ b/etc/xdg/kdeglobals
-@@ -10,8 +10,13 @@
+@@ -10,8 +10,16 @@
  [KDE Control Module Restrictions][$i]
  kcm_sddm.desktop=false
  kcm_plymouth.desktop=false
@@ -8,6 +8,9 @@
 +
 +[KScreen]
 +XwaylandClientsScale=false
++
++[KDE Control Module Restrictions][$i]
++kcm_gamecontroller=false
  
  [General]
 +fixed=Fira Code,9,-1,5,50,0,0,0,0,0
