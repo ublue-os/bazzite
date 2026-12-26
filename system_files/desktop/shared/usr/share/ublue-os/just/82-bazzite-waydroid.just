@@ -90,7 +90,7 @@ configure-waydroid ACTION="":
       if grep -q 'it.mijorus.gearlever' <<< $(flatpak list); then
           wget \
               $(curl -s https://api.github.com/repos/waydroid-helper/waydroid-helper/releases/latest | \
-              jq -r ".assets[] | select(.name | test(\".*x86_64.AppImage\")) | .browser_download_url") \
+              jq -r ".assets[] | select(.name | endswith(\"x86_64.AppImage\")) | .browser_download_url") \
               -O $HOME/Downloads/waydroid-helper.AppImage
           chmod +x $HOME/Downloads/waydroid-helper.AppImage
           echo "Download complete, add it to your app menu via Gear Lever"
@@ -98,7 +98,7 @@ configure-waydroid ACTION="":
       else
           wget \
               $(curl -s https://api.github.com/repos/waydroid-helper/waydroid-helper/releases/latest | \
-              jq -r ".assets[] | select(.name | test(\".*AppImage\")) | .browser_download_url") \
+              jq -r ".assets[] | select(.name | endswith(\"x86_64.AppImage\")) | .browser_download_url") \
               -O $HOME/Desktop/waydroid-helper.AppImage
           chmod +x $HOME/Desktop/waydroid-helper.AppImage
           echo "Install complete, it has been added to your Desktop"
