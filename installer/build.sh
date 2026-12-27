@@ -87,6 +87,9 @@ cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
 
 if [[ $(arch) == "x86_64" ]]; then
   dnf -y install memtest86+
+  # MokManager expects its binary in EFI/BOOT on removable media.
+  # https://github.com/ublue-os/titanoboa/issues/155
+  cp -av /boot/efi/EFI/fedora/mmx64.efi /boot/efi/EFI/BOOT/mmx64.efi
   cp -av "/usr/lib64/memtest86+/memtest86+x64.efi" /boot/efi/EFI/BOOT
   # we don't need it
   rm /boot/memtest86+x64.bin
