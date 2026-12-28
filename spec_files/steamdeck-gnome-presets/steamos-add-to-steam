@@ -48,14 +48,16 @@ case "$mime" in
     "application/x-desktop"|"application/x-ms-dos-executable"|"application/x-msdownload"|"application/vnd.microsoft.portable-executable")
         add_to_steam "$file"
         ;;
-    "application/x-executable"|"application/vnd.appimage"|"application/x-shellscript")
+    "application/x-executable"|"application/vnd.appimage"|"application/x-shellscript"|"text/x-shellscript")
         if [ -x "$file" ]; then
             add_to_steam "$file"
         else
             show_error "Unable to add non-Steam game. Is the file executable?"
+            exit 1
         fi
         ;;
     *)
         show_error "Unsupported file type"
+        exit 1
         ;;
 esac
