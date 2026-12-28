@@ -1,0 +1,6 @@
+# Acer Predator Atlas 8 volume buttons
+
+# Disable the volume buttons from being a wakeup source, so that pressing them by
+# accident doesn't wake up the device. The power button is a separate device and
+# still wakes it.
+ACTION=="add", SUBSYSTEM=="serio", ATTR{description}=="i8042 KBD port", ATTR{[dmi/id]sys_vendor}=="Acer", ATTR{[dmi/id]product_name}=="Predator PA08-I51", ATTR{power/wakeup}="disabled"
