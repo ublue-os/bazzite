@@ -617,7 +617,7 @@ screens:
         title: "Reboot to UEFI firmware settings"
         description: "Reboot directly to your platform's UEFI options — useful for changing boot priority, or other settings."
         default: false
-        script: "systemctl reboot --firmware-setup"
+        script: "yad --question --title=\"Reboot to UEFI\" --image=dialog-warning --text=\"Reboot into the UEFI firmware settings now?\n\nUnsaved work in open applications will be lost.\" --button=\"Cancel:1\" --button=\"Reboot:0\" && systemctl reboot --firmware-setup"
   - title: "Tweak Systems"
     description: "System adjustments and tools"
     actions:
