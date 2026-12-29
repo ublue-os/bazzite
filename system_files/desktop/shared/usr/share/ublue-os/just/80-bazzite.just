@@ -978,8 +978,8 @@ configure-us-intl-dead-keys:
             curl -fsSL "${XCOMPOSE_REMOTE_LOCATION}" -o "${XCOMPOSE_FILE}"
             mkdir -p "$(dirname "${INPUT_MODULE_ENV_FILE}")"
             cat > "${INPUT_MODULE_ENV_FILE}" <<-EOF
-    export XMODIFIERS=@im=fcitx
-    export XCOMPOSEFILE=$HOME/.XCompose
+    XMODIFIERS=@im=fcitx
+    XCOMPOSEFILE=$HOME/.XCompose
     EOF
             echo "Please logout/restart for changes to take effect."
             ;;
