@@ -10,6 +10,7 @@ SUPPORTED_MIMES = (
     "application/vnd.appimage",
     "application/vnd.microsoft.portable-executable",
     "application/x-shellscript",
+    "text/x-shellscript",
     "application/x-msdownload",
     "application/x-ms-dos-executable"
 )

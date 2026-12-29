@@ -223,7 +223,7 @@ assign_chunk bazzite-hardware-config monthly \
     /usr/lib/systemd/system/kmod-sleep-workaround@.service \
     /usr/lib/udev/hwdb.d/59-bazzite-onexplayer-volume.hwdb \
     /usr/lib/udev/rules.d/{30-steamdeck,40-backlights,50-ally-fingerprint,50-ally-x-controller}.rules \
-    /usr/lib/udev/rules.d/50-ayaneo-3-controller.rules \
+    /usr/lib/udev/rules.d/{50-acer-atlas8-volume,50-ayaneo-3-controller}.rules \
     /usr/lib/udev/rules.d/{50-gpd-win-4-fingerprint,50-gpd-wm2-fingerprint}.rules \
     /usr/lib/udev/rules.d/{60-schedulers,70-steam-jupiter-leds,80-gpu-reset,90-dolphin-motion}.rules \
     /usr/lib/udev/rules.d/{99-cec-bluetooth,99-powertargets,99-steamcontroller-wakeup,99-valve-leds}.rules
