@@ -1,0 +1,3 @@
+# The MSI MAG B850 TOMAHAWK MAX WIFI II leaves the GPP1 root port (CPU M.2 slot)
+# armed as a wakeup source, which wakes the system right after it suspends.
+ACTION=="add", SUBSYSTEM=="pci", ATTR{[dmi/id]board_vendor}=="Micro-Star International Co., Ltd.", ATTR{[dmi/id]board_name}=="MAG B850 TOMAHAWK MAX WIFI II (MS-7E62)", ATTR{firmware_node/path}=="*.GPP1", ATTR{power/wakeup}="disabled"
