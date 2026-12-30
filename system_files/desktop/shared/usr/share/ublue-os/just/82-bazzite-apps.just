@@ -689,8 +689,11 @@ install-openrazer ACTION="":
         local app="$1"
         flatpak list --system --columns=application 2>/dev/null | grep -Fx "$app" >/dev/null
     }
+    openrazer_installed() {
+        [[ -f "$HOME/.config/systemd/user/openrazer-daemon.service" ]]
+    }
     get_status_token() {
-        if ! layered_package openrazer-daemon; then
+        if ! openrazer_installed; then
             echo "uninstall"
         elif flatpak_installed xyz.z3ntu.razergenie; then
             echo "install-razer-genie"
@@ -701,7 +704,7 @@ install-openrazer ACTION="":
         fi
     }
     get_current_status() {
-        if ! [[ -f "$HOME/.config/systemd/user/openrazer-daemon.service" ]]; then
+        if ! openrazer_installed; then
             echo "Not Installed"
         elif flatpak_installed xyz.z3ntu.razergenie; then
             echo "Installed (Razer Genie)"
