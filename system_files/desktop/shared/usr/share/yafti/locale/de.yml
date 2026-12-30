@@ -1,0 +1,660 @@
+title: "Bazzite Portal"
+screens:
+  "Welcome!":
+    title: "Willkommen!"
+    description: "Lernen Sie Bazzite kennen"
+  "Install Applications":
+    title: "Anwendungen installieren"
+    description: "Programme installieren und einrichten"
+  "Get Media Apps":
+    title: "Medien-Apps"
+    description: "Streamingdienste einrichten"
+  "Manage Bazzite":
+    title: "Bazzite verwalten"
+    description: "Systemverwaltung und Konfiguration"
+  "Tweak Systems":
+    title: "System anpassen"
+    description: "Systemanpassungen und Werkzeuge"
+  "Troubleshoot":
+    title: "Probleme beheben"
+    description: "Werkzeuge und Hilfen zum Erkennen und Beheben von Problemen"
+
+actions:
+  "bazzite-documentation":
+    title: "Bazzite-Dokumentation lesen"
+    description: "Neu bei Bazzite oder Linux? Werfen Sie einen Blick in unsere hilfreiche Dokumentation. Eine Offline-Version finden Sie, wenn Sie im Anwendungsmenü nach „Documentation“ suchen."
+  "bazaar":
+    title: "Bazaar durchstöbern"
+    description: "Ihr Software-Store! Entdecken Sie unsere Auswahl an Apps wie Discord, Heroic Games Launcher oder Viper."
+  "bazzite-discord":
+    title: "Hilfe über Discord erhalten"
+    description: "Besuchen Sie unseren offiziellen Server für technische Hilfe zu Bazzite. Halten Sie Ihre Systemprotokolle bereit!"
+  "bazzite-discourse":
+    title: "Ankündigungen auf Discourse ansehen"
+    description: "Unsere Forenbeiträge mit den neuesten Nachrichten zu Bazzite!"
+  "reddit":
+    title: "Der offiziellen Community auf Reddit beitreten"
+    description: "Diskutieren Sie mit, stellen Sie Fragen oder zeigen Sie Ihr Bazzite-System!"
+  "amethyst-mod-manager":
+    title: "Amethyst Mod Manager"
+    description: "Ein leistungsfähiger Mod-Manager nach dem Vorbild von MO2, der viele Spiele unterstützt."
+    options:
+      "install":
+        label: "Amethyst Mod Manager installieren"
+      "install-beta":
+        label: "AMM (Beta) installieren"
+      "add-to-steam":
+        label: "AMM zu Steam hinzufügen und im Spielmodus verfügbar machen"
+      "uninstall":
+        label: "AMM deinstallieren und dessen Flatpak-Quelle entfernen"
+  "android-platform-tools":
+    title: "Android Platform Tools"
+    description: "Befehlszeilenwerkzeuge für die Kommunikation mit Android-Geräten — wird über Brew installiert."
+  "antigravity-linux":
+    title: "Antigravity"
+    description: "KI-gestützte Entwicklungsumgebung von Google — wird über Brew installiert."
+  "asus":
+    title: "asusctl & ROG Control Center"
+    description: "Werkzeuge zur Verwaltung von ASUS-Hardware."
+    options:
+      "install":
+        label: "asusctl & ROG Control Center installieren – für ASUS-Laptops gedacht"
+      "uninstall":
+        label: "asusctl & ROG Control Center deinstallieren"
+  "bazzite-cli":
+    title: "Bazzite CLI"
+    description: "Richtet eine Befehlszeile (CLI) im Stil von Bluefin mit verschiedenen Werkzeugen ein."
+    options:
+      "enable":
+        label: "Bazzite CLI aktivieren"
+      "disable":
+        label: "Bazzite CLI deaktivieren"
+  "boxtron":
+    title: "Boxtron"
+    description: "Kompatibilitätswerkzeug für Steam Play, das DOS-Spiele mit der nativen Linux-Version von DOSBox ausführt — wird über Distrobox installiert."
+    options:
+      "install":
+        label: "Boxtron installieren"
+      "uninstall":
+        label: "Boxtron deinstallieren"
+  "coolercontrol":
+    title: "CoolerControl"
+    description: "Programm zum Überwachen von Sensoren und Einrichten von Kühlprofilen."
+    options:
+      "install":
+        label: "CoolerControl installieren"
+      "uninstall":
+        label: "CoolerControl deinstallieren"
+  "davinci-resolve":
+    title: "DaVinci Resolve"
+    description: "Professionelles Videoschnittprogramm (NLE) von Blackmagic Design — wird über davincibox installiert."
+    options:
+      "install":
+        label: "DaVinci Resolve installieren/aktualisieren"
+      "uninstall":
+        label: "DaVinci Resolve deinstallieren"
+  "decky-loader":
+    title: "Decky Loader"
+    description: "Plugin-Loader für Steam, entwickelt für das Steam Deck."
+    options:
+      "install":
+        label: "Decky installieren"
+      "install-prerelease":
+        label: "Decky-Vorabversion installieren"
+      "uninstall":
+        label: "Decky deinstallieren"
+  "decky-bazzite-buddy":
+    title: "Decky-Plugin — Bazzite Buddy"
+    description: "Zeigt die Änderungen neuer Bazzite-Versionen direkt im Spielmodus an."
+    options:
+      "install":
+        label: "Bazzite-Buddy-Plugin installieren"
+      "uninstall":
+        label: "Bazzite-Buddy-Plugin deinstallieren"
+  "decky-lossless-scaling":
+    title: "Decky-Plugin — Lossless Scaling"
+    description: "Vereinfacht die Einrichtung der Bildgenerierung von Lossless Scaling."
+    options:
+      "install":
+        label: "Lossless-Scaling-Plugin installieren"
+      "uninstall":
+        label: "Lossless-Scaling-Plugin deinstallieren"
+  "decky-framegen":
+    title: "Decky-Plugin — OptiScaler"
+    description: "Richtet OptiScaler für beliebige Steam-Spiele ein, ein Werkzeug zur Verwaltung von integriertem Upscaling und Bildgenerierung."
+    options:
+      "install":
+        label: "OptiScaler-Plugin installieren"
+      "uninstall":
+        label: "OptiScaler-Plugin deinstallieren"
+  "emudeck":
+    title: "EmuDeck"
+    description: "Vorkonfigurierte Zusammenstellung zur Emulation von Videospielen, entwickelt für das Steam Deck."
+    options:
+      "install":
+        label: "EmuDeck installieren"
+      "uninstall":
+        label: "EmuDeck deinstallieren"
+  "jetbrains-toolbox-linux":
+    title: "JetBrains Toolbox"
+    description: "Programm zum Verwalten der Entwicklungsumgebungen von JetBrains — wird über Brew installiert."
+  "lm-studio-linux":
+    title: "LM Studio"
+    description: "Programm zur lokalen Nutzung großer Sprachmodelle (LLMs) — wird über Brew installiert."
+  "lsfg-vk v2":
+    title: "Lossless Scaling — Vulkan-Layer v2"
+    description: "Installiert «lsfg-vk v2», die Anbindung für die Bildgenerierung von Lossless Scaling unter Linux."
+    options:
+      "install":
+        label: "«lsfg-vk v2» installieren"
+      "uninstall":
+        label: "«lsfg-vk v2» deinstallieren"
+  "openrazer":
+    title: "OpenRazer"
+    description: "Von der Community entwickelte Linux-Unterstützung für Gaming-Hardware von Razer."
+    options:
+      "install-razer-genie":
+        label: "Mit Razer Genie installieren"
+      "install-polychromatic":
+        label: "Mit Polychromatic installieren"
+      "install":
+        label: "Ohne Bedienoberfläche installieren"
+      "uninstall":
+        label: "Alles deinstallieren"
+  "openrgb":
+    title: "OpenRGB"
+    description: "Herstellerunabhängige, quelloffene Steuerung für RGB-Beleuchtung."
+    options:
+      "install":
+        label: "OpenRGB installieren"
+      "uninstall":
+        label: "OpenRGB deinstallieren"
+  "opentabletdriver":
+    title: "OpenTabletDriver"
+    description: "Quelloffener, anpassbarer Treiber für Grafiktabletts mit hoher Kompatibilität."
+    options:
+      "install":
+        label: "OpenTabletDriver installieren"
+      "uninstall":
+        label: "OpenTabletDriver deinstallieren"
+  "proton-plus":
+    title: "Proton Plus"
+    description: "Mit ProtonPlus können Sie Kompatibilitätswerkzeuge für Steam und andere Spiele-Launcher unter Linux installieren, aktualisieren, entfernen und verwalten."
+    options:
+      "install":
+        label: "Proton Plus installieren"
+      "add-to-steam":
+        label: "Proton Plus zu Steam Big Picture hinzufügen"
+  "resilio-sync":
+    title: "Resilio Sync"
+    description: "Programm zur Dateisynchronisierung auf Basis von BitTorrent."
+    options:
+      "install":
+        label: "Resilio Sync installieren"
+      "Uninstall Resilio Sync":
+        label: "Deinstallieren"
+  "steamcmd":
+    title: "SteamCMD"
+    description: "Befehlszeilenversion des Steam-Clients, hauptsächlich für dedizierte Spieleserver."
+    options:
+      "install":
+        label: "SteamCMD installieren"
+      "uninstall":
+        label: "SteamCMD deinstallieren"
+  "punktfunk":
+    title: "Punktfunk"
+    description: "Selbst gehostete Spielestreaming-App mit vollem Funktionsumfang. Unterstützt Pyrowave, VRR, eigene Skripte, den Spielmodus, Begleit-Apps für PC und Smartphone, virtuelle Bildschirme und vollständig eigenständige Aktualisierungen."
+    options:
+      "install":
+        label: "Installieren"
+      "uninstall":
+        label: "Deinstallieren"
+  "sunshine":
+    title: "Sunshine"
+    description: "Selbst gehosteter Server zum Streamen von Videospielen an Moonlight. Für Desktop-Nutzer wird die Flatpak-Version empfohlen. Deck-Nutzer können „Sunshine – Brew“ wählen, um aus dem Spielmodus zu streamen."
+    options:
+      "enable":
+        label: "Sunshine aktivieren (Flatpak)"
+      "enable-brew":
+        label: "Sunshine – Brew aktivieren (für Deck-Nutzer)"
+      "update":
+        label: "Sunshine aktualisieren"
+      "disable":
+        label: "Sunshine-Dienst deaktivieren"
+      "uninstall":
+        label: "Sunshine deinstallieren"
+      "portal":
+        label: "Sunshine-Verwaltungsoberfläche öffnen"
+      "vmon":
+        label: "Virtuellen Bildschirm einrichten"
+  "visual-studio-code-linux":
+    title: "Visual Studio Code"
+    description: "Quelloffener Code-Editor und Debugger von Microsoft — wird über Brew installiert."
+  "vscodium-linux":
+    title: "VSCodium"
+    description: "Vollständig quelloffene Community-Version von Visual Studio Code — wird über Brew installiert."
+  "waydroid":
+    title: "Waydroid"
+    description: "Android-System in einem Container, um Android-Apps unter Linux zu nutzen."
+    options:
+      "init":
+        label: "Initialisieren"
+      "configure":
+        label: "Konfigurieren"
+      "gpu":
+        label: "Grafikkarte auswählen"
+      "reset":
+        label: "Zurücksetzen"
+      "helper":
+        label: "Hilfsprogramm installieren"
+  "amazon-luna":
+    title: "Amazon Luna"
+    description: "Cloud-Gaming-Dienst von Amazon."
+  "amazon-prime-video":
+    title: "Amazon Prime Video"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "apple-tv":
+    title: "Apple TV"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "crunchyroll":
+    title: "Crunchyroll"
+    description: "Abodienst für japanische Animation auf Abruf."
+  "curiosity-stream":
+    title: "Curiosity Stream"
+    description: "Abodienst für Dokumentationen und Sachinhalte auf Abruf."
+  "disney-plus":
+    title: "Disney Plus"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "hbo-max":
+    title: "HBO Max"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "hulu":
+    title: "Hulu"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "jellyfin":
+    title: "Jellyfin"
+    description: "Freier Client (im Sinne von „Freiheit“) für selbst gehostete Medien."
+  "netflix":
+    title: "Netflix"
+    description: "Beliebter Abodienst für Unterhaltung auf Abruf."
+  "paramount-plus":
+    title: "Paramount Plus"
+    description: "Abodienst für Unterhaltung auf Abruf."
+  "peacock":
+    title: "Peacock"
+    description: "Abodienst für Unterhaltung auf Abruf von NBCUniversal."
+  "plex-htpc":
+    title: "Plex HTPC"
+    description: "Client für Videos auf Abruf oder selbst gehostete Medien."
+  "sling-tv":
+    title: "Sling TV"
+    description: "Dienst zum Streamen von Live-Fernsehen."
+  "spotify":
+    title: "Spotify"
+    description: "Beliebter Musikstreaming-Dienst."
+  "vimeo":
+    title: "Vimeo"
+    description: "Dienst zum Teilen von Videos, live oder auf Abruf."
+  "xbox-cloud-gaming":
+    title: "Xbox Cloud Gaming"
+    description: "Cloud-Gaming-Dienst von Microsoft."
+  "youtube":
+    title: "YouTube"
+    description: "Beliebte Plattform zum Teilen von Videos, live oder auf Abruf."
+  "youtube-music":
+    title: "YouTube Music"
+    description: "Streamingdienst für Musik."
+  "youtube-tv":
+    title: "YouTube TV"
+    description: "Abodienst zum Streamen von Live-Fernsehen."
+  "update-bazzite":
+    title: "System aktualisieren"
+    description: "Aktualisiert Bazzite, Flatpak-Apps und mehr."
+    options:
+      "Launch Bazzite Updater":
+        label: "Jetzt aktualisieren"
+      "Game Mode Shortcut":
+        label: "Bazzite Updater zu Steam Big Picture hinzufügen"
+  "rebase-bazzite-stable":
+    title: "Zum stabilen Aktualisierungskanal wechseln"
+    description: "Wechselt Ihr System per Rebase zum Bazzite-Abbild mit dem Tag «stable»."
+  "rebase-bazzite-testing":
+    title: "Zum Test-Aktualisierungskanal wechseln"
+    description: "Wechselt Ihr System per Rebase zum Bazzite-Abbild mit dem Tag «testing»."
+  "reset-bazzite":
+    title: "Überlagerte Systempakete entfernen"
+    description: "Setzt die «rpm-ostree»-Ebenen auf den Standardzustand zurück und entfernt hinzugefügte Pakete. Ihre persönlichen Daten bleiben unberührt."
+  "cancel-pending-deployment":
+    title: "Ausstehendes Deployment abbrechen"
+    description: "Entfernt das nächste Systemabbild und verwirft damit alle Aktualisierungen und Paketänderungen, die auf einen Neustart warten."
+  "verify-image":
+    title: "Zu einem „verifizierten“ Abbild wechseln"
+    description: "Prüft, ob Sie ein „nicht verifiziertes“ Bazzite-Abbild verwenden, und wechselt bei Bedarf zu einem signierten Abbild."
+  "check-anticheat":
+    title: "Anti-Cheat prüfen"
+    description: "Prüft mit unserem integrierten Werkzeug, ob Ihr System für Spiele mit EACv2 unter Bazzite bereit ist."
+  "wake-on-lan":
+    title: "Wake-on-LAN aktivieren"
+    description: "Schaltet die Erkennung von „Magic Packets“ für Ihren LAN-Adapter ein oder aus, damit sich Ihr Gerät aus der Ferne einschalten lässt."
+    options:
+      "enable":
+        label: "Wake-on-LAN aktivieren"
+      "disable":
+        label: "Wake-on-LAN deaktivieren"
+      "force-enable":
+        label: "Aktivierung von Wake-on-LAN erzwingen"
+  "tailscale":
+    title: "Tailscale aktivieren"
+    description: "Schaltet den Tailscale-Dienst für Mesh-VPN ein oder aus."
+    options:
+      "enable":
+        label: "Tailscale aktivieren"
+      "disable":
+        label: "Tailscale deaktivieren"
+  "cockpit":
+    title: "Cockpit aktivieren"
+    description: "Schaltet die Weboberfläche Cockpit ein oder aus, mit der Sie das System zentral im Browser verwalten können."
+    options:
+      "enable":
+        label: "Cockpit aktivieren"
+      "disable":
+        label: "Cockpit deaktivieren"
+  "ssh-service":
+    title: "SSH-Fernzugriff aktivieren"
+    description: "Aktiviert den SSH-Fernzugriff bei jedem Systemstart, deaktiviert ihn oder startet ihn nur bis zum nächsten Neustart."
+    options:
+      "enable":
+        label: "SSH-Zugriff aktivieren"
+      "disable":
+        label: "SSH-Zugriff deaktivieren"
+      "start":
+        label: "Bis zum Neustart aktivieren"
+  "hide-grub":
+    title: "Sichtbarkeit des GRUB-Menüs verwalten"
+    description: "Legt fest, ob das GRUB-Menü beim Systemstart angezeigt wird."
+    options:
+      "hide":
+        label: "Nach erfolgreichem Start ausblenden"
+      "unhide":
+        label: "Ausblenden, außer bei Dual-Boot"
+      "show":
+        label: "GRUB immer anzeigen"
+  "grub-timeout":
+    title: "Wartezeit des GRUB-Menüs festlegen"
+    description: "Legt fest, wie lange GRUB wartet, bevor der Standardeintrag gestartet wird. Dabei wird die GRUB-Konfigurationsdatei neu erstellt."
+    options:
+      "no-timeout":
+        label: "Keine Zeitbegrenzung"
+      "instant":
+        label: "Menü überspringen (F8 drücken oder Umschalttaste halten, um GRUB anzuzeigen)"
+      "1-second":
+        label: "Nach 1 Sekunde starten"
+      "3-seconds":
+        label: "Nach 3 Sekunden starten"
+      "5-seconds":
+        label: "Nach 5 Sekunden starten"
+      "10-seconds":
+        label: "Nach 10 Sekunden starten"
+      "custom":
+        label: "Eigene Wartezeit festlegen"
+  "Reboot to UEFI":
+    title: "In die UEFI-Einstellungen neu starten"
+    description: "Startet direkt in die UEFI-Einstellungen Ihres Geräts neu — nützlich, um die Startreihenfolge oder andere Einstellungen zu ändern."
+  "add-input-group":
+    title: "«input» zu Ihren Benutzergruppen hinzufügen"
+    description: "Wird von bestimmten Controller-Treibern benötigt."
+    options:
+      "add":
+        label: "Benutzer zur Gruppe «input» hinzufügen"
+      "remove":
+        label: "Benutzer aus der Gruppe «input» entfernen"
+  "boot-to-windows":
+    title: "Windows aus Steam heraus starten"
+    description: "Fügt in Steam eine Verknüpfung hinzu, die automatisch Windows startet — praktisch bei Dual-Boot-Systemen."
+  "default-deck-session":
+    title: "Standard-Anmeldemodus für das Deck festlegen"
+    description: "Legt fest, ob Ihr Deck/HTPC im Spielmodus oder im Desktop-Modus startet."
+    options:
+      "set-to-game-mode":
+        label: "Spielmodus verwenden"
+      "set-default-desktop":
+        label: "Desktop-Modus verwenden"
+  "configure-opengamepadui":
+    title: "OpenGamepadUI-Overlay ein-/ausschalten"
+    description: "Aktiviert oder deaktiviert das OpenGamepadUI-Overlay im Spielmodus."
+    options:
+      "enable":
+        label: "OpenGamepadUI-Overlay aktivieren"
+      "disable":
+        label: "OpenGamepadUI-Overlay deaktivieren"
+  "htpc-auto-hdr":
+    title: "Automatische HDR-Umschaltung für HTPCs"
+    description: "Aktiviert die automatische HDR-Umschaltung auf Ihrem HTPC."
+    options:
+      "enable":
+        label: "Aktivieren"
+      "disable":
+        label: "Deaktivieren"
+  "steam-icons":
+    title: "Desktop-Symbole von Steam automatisch entfernen"
+    description: "Aktiviert ein Anmeldeskript, das von Steam erstellte Symbole vom Desktop entfernt — nützlich, wenn Sie Spiele im Spielmodus installieren."
+    options:
+      "remove":
+        label: "Einmalig entfernen"
+      "enable":
+        label: "Automatisches Entfernen aktivieren"
+      "disable":
+        label: "Automatisches Entfernen deaktivieren"
+  "snapper":
+    title: "btrfs-Schnappschüsse einrichten"
+    description: "Verwaltet Snapper-Schnappschüsse für «/var/home»."
+    options:
+      "enable":
+        label: "Automatische Schnappschüsse aktivieren"
+      "disable":
+        label: "Automatische Schnappschüsse deaktivieren"
+      "wipe":
+        label: "Automatische Schnappschüsse deaktivieren und löschen"
+      "btrfs-assistant":
+        label: "Btrfs Assistant öffnen"
+  "watchdog":
+    title: "Watchdog-Wiederherstellung deaktivieren"
+    description: "Schaltet die ständige Software- und Hardwareüberwachung ein oder aus, die das System bei bestimmten Fehlern wiederherstellt."
+    options:
+      "enable":
+        label: "Watchdog-Wiederherstellung aktivieren"
+      "disable":
+        label: "Watchdog-Wiederherstellung deaktivieren"
+  "global-dlss":
+    title: "Globales DLSS-Upgrade aktivieren"
+    description: "Schaltet automatische Versionsupgrades für das Upscaling ein oder aus. Erfordert eine angepasste Proton-Version mit dieser Funktion (z. B. Proton-GE, Proton-EM)."
+    options:
+      "enable":
+        label: "Automatisches DLSS-Upgrade aktivieren"
+      "disable":
+        label: "Automatisches DLSS-Upgrade deaktivieren"
+  "global-fsr4":
+    title: "FSR-4-Upscaling einrichten"
+    description: "Richtet globales FSR-4-Upscaling für kompatible Proton-Spiele ein. Installieren Sie FSR 4.1.2 aus einem AMD-Treiberdownload und legen Sie fest, welches FSR-Modell auf Ihrer Hardware verwendet wird. Die Bildgenerierung stellen Sie für jedes Spiel separat ein."
+    options:
+      "setup":
+        label: "FSR 4 einrichten (mit Anleitung)"
+      "extract":
+        label: "Anbieter für FSR 4.1.2 installieren"
+      "enable":
+        label: "Installierten Anbieter für Proton-Spiele aktivieren"
+      "enable-manifest":
+        label: "Anbieter von Proton verwalten lassen"
+      "select-model":
+        label: "Upscaling-Modell auswählen oder ändern"
+      "flatpak-permissions":
+        label: "Flatpak-Launchern Lesezugriff auf den Anbieter erlauben"
+      "disable":
+        label: "Globale FSR-4-Anpassungen entfernen"
+  "configure-amd-hdmi21":
+    title: "HDMI 2.1 für AMD-Grafikkarten aktivieren"
+    description: "Setzt einen Kernel-Parameter, der AMD-Grafikkarten mit zusätzlichen Funktionen startet. Derzeit kann dies bei manchen Bildschirmen zu Flackern und/oder instabilem Signal führen."
+    options:
+      "enable":
+        label: "HDMI 2.1 für AMD-Grafikkarten aktivieren"
+      "disable":
+        label: "HDMI 2.1 für AMD-Grafikkarten deaktivieren"
+  "password-asterisks":
+    title: "Sternchen bei der Passworteingabe in der Befehlszeile anzeigen"
+    description: "Legt fest, ob bei «sudo»-Passwortabfragen für jedes eingegebene Zeichen ein Sternchen erscheint."
+    options:
+      "on":
+        label: "Passwort-Sternchen anzeigen"
+      "off":
+        label: "Passwort-Sternchen ausblenden"
+  "displaylink":
+    title: "DisplayLink-Unterstützung installieren"
+    description: "Verwaltet die DisplayLink-Unterstützung für Laptop-Dockingstationen und USB-Bildschirmadapter."
+    options:
+      "install":
+        label: "DisplayLink-Unterstützung installieren"
+      "uninstall":
+        label: "DisplayLink-Unterstützung deinstallieren"
+  "configure-beesd":
+    title: "btrfs-Deduplizierung einrichten"
+    description: "Richtet «beesd» zur Deduplizierung von btrfs-Dateisystemen ein."
+  "virtual-audio-channels":
+    title: "Getrennte virtuelle Audiokanäle einrichten"
+    description: "Erstellt PipeWire-Ausgabegeräte, um den Ton für „Game“, „Voice“, „Browser“ und „Music“ getrennt auszugeben."
+    options:
+      "create":
+        label: "Virtuelle Kanäle hinzufügen"
+      "remove":
+        label: "Virtuelle Kanäle entfernen"
+  "virtual-headphone-surround":
+    title: "Virtuellen Raumklang für Kopfhörer einrichten"
+    description: "Erstellt ein PipeWire-Ausgabegerät für 7.1-Raumklang — für Kopfhörer virtualisiert über die Steam Audio HRTF."
+    options:
+      "enable":
+        label: "Virtuellen Kopfhörer-Raumklang hinzufügen"
+      "disable":
+        label: "Virtuellen Kopfhörer-Raumklang entfernen"
+  "ac3-surround":
+    title: "Dolby Digital 5.1 (AC3) über HDMI einrichten"
+    description: "Kodiert den gesamten Ton als AC3 für Fernseher und AV-Receiver, die über HDMI ARC/eARC nur Stereo-PCM annehmen."
+    options:
+      "enable":
+        label: "AC3-5.1-Raumklang aktivieren"
+      "disable":
+        label: "AC3-5.1-Raumklang deaktivieren"
+  "virtualization":
+    title: "Virtualisierung einrichten"
+    description: "Verwaltet die Virtualisierungsunterstützung des Systems für virt-manager."
+    options:
+      "virt-on":
+        label: "Virtualisierungsunterstützung aktivieren"
+      "virt-off":
+        label: "Virtualisierungsunterstützung deaktivieren"
+  "automounting":
+    title: "Automatisches Einbinden von Laufwerken ein-/ausschalten"
+    description: "Verwaltet das automatische Einbinden von btrfs-/ext4-Partitionen mit Bezeichnung unter «/run/media/system»."
+    options:
+      "enable":
+        label: "Automatisches Einbinden aktivieren"
+      "disable":
+        label: "Automatisches Einbinden deaktivieren"
+  "restore-input-remapper":
+    title: "Input Remapper ein-/ausschalten"
+    description: "Verwaltet Input Remapper oder macht dessen Starter in Nicht-Desktop-Abbildern sichtbar."
+    options:
+      "enable":
+        label: "Input Remapper aktivieren"
+      "disable":
+        label: "Input Remapper deaktivieren"
+  "steamos-automount":
+    title: "Automatisches Einbinden nach SteamOS-Art ein-/ausschalten"
+    description: "Verwaltet die aus SteamOS übernommenen Einbinderegeln — nützlich, um das automatische Einbinden von NTFS-Partitionen zu verhindern."
+    options:
+      "enable":
+        label: "Automatisches Einbinden nach SteamOS-Art aktivieren"
+      "disable":
+        label: "Automatisches Einbinden nach SteamOS-Art deaktivieren"
+  "get-logs":
+    title: "Systemprotokolle sammeln"
+    description: "Sammelt Systemprotokolle und -informationen in einem Bericht, den Sie als Webseite teilen können."
+  "rollback-bazzite":
+    title: "Zum vorherigen Bazzite-Deployment zurückkehren"
+    description: "Setzt das „aktuelle Deployment“ auf das vorherige zurück. Kann helfen, wenn das gestartete Abbild Probleme macht."
+  "update-nvidia-runtime":
+    title: "Flatpak-Bibliotheken für NVIDIA aktualisieren"
+    description: "Gleicht die Flatpak-Laufzeitumgebung manuell mit der Treiberversion Ihres Systemabbilds ab. Normalerweise geschieht dies automatisch durch Aktualisierungen im Hintergrund."
+  "save-panics":
+    title: "Speichern von Kernel-Panics aktivieren"
+    description: "Schaltet die Protokollierung mit «ramoops» ein oder aus, damit Aufzeichnungen von Systemabstürzen einen Neustart überstehen."
+    options:
+      "enable":
+        label: "Protokollierung mit «ramoops» aktivieren"
+      "disable":
+        label: "Protokollierung mit «ramoops» deaktivieren"
+  "fix-proton-hang":
+    title: "Alle Wine-/Proton-Prozesse beenden"
+    description: "Sendet das Signal «kill» an alle Prozesse von Wine/Proton. Kann helfen, wenn ein Programm hängt."
+  "fix-reset-steam":
+    title: "Steam-Installation zurücksetzen"
+    description: "Entfernt die lokalen Steam-Dateien und lädt sie neu von den Valve-Servern herunter. Spiele und Spielstände werden nicht gelöscht!"
+  "restart-pipewire":
+    title: "PipeWire-Dienst neu starten"
+    description: "Startet den Benutzerdienst für Audio, Videoübertragung und MIDI-Geräte neu."
+  "bluetooth-headset-mic":
+    title: "Mikrofon von Bluetooth-Headsets deaktivieren"
+    description: "Schaltet das Mikrofonprofil ein oder aus, damit bestimmte Bluetooth-Geräte die volle Wiedergabequalität behalten."
+    options:
+      "enable":
+        label: "Mikrofonprofil deaktivieren"
+      "disable":
+        label: "Mikrofonprofil aktivieren"
+  "cec-mode":
+    title: "HDMI-CEC"
+    description: "Wählt die HDMI-CEC-Implementierung aus. Der dGPU-Modus ist für DisplayPort-Adapter und Geräte von Pulse-Eight gedacht, der native Modus für Valve-Hardware und Handhelds."
+    options:
+      "dgpu":
+        label: "cec-control – USB-Adapter und DisplayPort-/HDMI-Adapter"
+      "native":
+        label: "CECd – Valve-Hardware (Deck, Machine) und Handhelds"
+      "disabled":
+        label: "Deaktiviert"
+  "inputplumber":
+    title: "InputPlumber ein-/ausschalten"
+    description: "Nützlich bei doppelten Controller-Eingaben auf Desktop-/HTPC-Systemen."
+    options:
+      "enable":
+        label: "InputPlumber aktivieren"
+      "disable":
+        label: "InputPlumber deaktivieren"
+  "intel-i915-sleep-fix":
+    title: "Energiesparen für Intel HD Graphics einrichten"
+    description: "Verwaltet die Energiespareinstellung «i915.enable_dc» für ältere i915-Grafikeinheiten von Intel, die Probleme mit dem Ruhezustand haben."
+    options:
+      "auto":
+        label: "Automatisch (i915.enable_dc=-1)"
+      "disable":
+        label: "Energiesparen deaktivieren (i915.enable_dc=0)"
+      "level-1":
+        label: "Stufe 1 verwenden (i915.enable_dc=1)"
+      "level-2":
+        label: "Stufe 2 verwenden (i915.enable_dc=2)"
+      "level-3":
+        label: "Stufe 3 verwenden (i915.enable_dc=3)"
+      "level-4":
+        label: "Stufe 4 verwenden (i915.enable_dc=4)"
+      "unset":
+        label: "Parameter entfernen"
+  "benchmark":
+    title: "Einfachen Prozessor-Benchmark ausführen"
+    description: "Startet einen einminütigen Leistungstest der CPU."
+  "reisub":
+    title: "REISUB-Notfallneustart aktivieren"
+    description: "Schaltet die „magische“ SysRq-Taste ein oder aus und erlaubt die Tastenfolge REISUB, um einen Neustart des Computers etwas sicherer zu erzwingen. Nicht empfohlen, da sich damit bestimmte Sicherheitsfunktionen umgehen lassen."
+    options:
+      "enable":
+        label: "REISUB-Notfallneustart aktivieren"
+      "disable":
+        label: "REISUB-Notfallneustart deaktivieren"
+  "regenerate-grub":
+    title: "GRUB-Konfigurationsdatei neu erstellen"
+    description: "Erstellt mit den aktuellen Parametern eine neue GRUB-Konfigurationsdatei. Dabei wird erneut nach einer Windows-Installation gesucht, die dann als Startoption erscheint."
