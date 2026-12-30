@@ -1,0 +1,121 @@
+#!/usr/bin/bash
+# Works around Wi-Fi cards that do not survive suspend on some handhelds.
+#
+# Usage: bazzite-wifi-sleep-workaround check|pre|post
+#   check  exit 0 if this device needs the workaround (used as ExecCondition)
+#   pre    run before suspend
+#   post   run after resume
+#
+# Modes:
+#   module  unload the driver before suspend and load it again after resume.
+#   pci     also remove the card from the PCI bus before suspend and rescan the
+#           bus after resume. Needed when the card comes back from S3 in a state
+#           the driver cannot probe ("Unable to change power state from unknown
+#           to D0", "driver own failed"), so reloading the module is not enough.
+
+STATE_DIR=/run/bazzite-wifi-sleep-workaround
+
+log() { echo "bazzite-wifi-sleep-workaround: $*"; }
+
+dmi() { cat "/sys/devices/virtual/dmi/id/$1" 2>/dev/null; }
+
+# Prints "<mode> <driver>" for devices that need the workaround.
+lookup() {
+    case "$(dmi board_vendor):$(dmi board_name)" in
+        # First-gen Ayaneo Air (#2134, #2974)
+        "AYANEO:AIR" | "AYANEO:AIR Pro")
+            echo "module mt7921e" ;;
+        # OneXPlayer 1 AMD with MediaTek MT7921K (#2079, #2081)
+        "ONE-NETBOOK TECHNOLOGY CO., LTD.:ONE XPLAYER")
+            echo "pci mt7921e" ;;
+        *)
+            return 1 ;;
+    esac
+}
+
+has_netdev() { compgen -G "/sys/bus/pci/devices/$1/net/*" > /dev/null; }
+
+# Waits up to 10 seconds for every given PCI device to have a network interface
+wait_for_netdevs() {
+    local dev missing
+    for _ in $(seq 1 20); do
+        missing=0
+        for dev in "$@"; do
+            has_netdev "$dev" || missing=1
+        done
+        [[ $missing == 0 ]] && return 0
+        sleep 0.5
+    done
+    return 1
+}
+
+pre() {
+    local mode="$1" driver="$2" dev
+    rm -rf "$STATE_DIR"
+    mkdir -p "$STATE_DIR"
+
+    if [[ "$mode" == pci ]]; then
+        for dev in /sys/bus/pci/drivers/"$driver"/????:??:??.?; do
+            [[ -e "$dev" ]] || continue
+            dev="$(basename "$dev")"
+            echo "$dev" >> "$STATE_DIR/devices"
+            # The upstream bridge, used if a rescan alone does not bring it back
+            basename "$(dirname "$(readlink -f "/sys/bus/pci/devices/$dev")")" >> "$STATE_DIR/bridges"
+        done
+    fi
+
+    log "unloading $driver"
+    modprobe -r "$driver" || log "failed to unload $driver"
+
+    if [[ -s "$STATE_DIR/devices" ]]; then
+        while read -r dev; do
+            log "removing PCI device $dev"
+            echo 1 > "/sys/bus/pci/devices/$dev/remove"
+        done < "$STATE_DIR/devices"
+    fi
+}
+
+post() {
+    local mode="$1" driver="$2" bridge devices=()
+
+    if [[ "$mode" != pci || ! -s "$STATE_DIR/devices" ]]; then
+        log "loading $driver"
+        modprobe "$driver"
+        return
+    fi
+
+    mapfile -t devices < "$STATE_DIR/devices"
+    echo 1 > /sys/bus/pci/rescan
+    modprobe "$driver"
+    if wait_for_netdevs "${devices[@]}"; then
+        log "${devices[*]} back after PCI rescan"
+        return
+    fi
+
+    log "${devices[*]} not back after PCI rescan, resetting upstream bridge"
+    modprobe -r "$driver"
+    for dev in "${devices[@]}"; do
+        [[ -e "/sys/bus/pci/devices/$dev" ]] && echo 1 > "/sys/bus/pci/devices/$dev/remove"
+    done
+    sort -u "$STATE_DIR/bridges" | while read -r bridge; do
+        echo 1 > "/sys/bus/pci/devices/$bridge/reset" 2> /dev/null
+    done
+    sleep 1
+    echo 1 > /sys/bus/pci/rescan
+    modprobe "$driver"
+    if wait_for_netdevs "${devices[@]}"; then
+        log "${devices[*]} back after bridge reset"
+    else
+        log "${devices[*]} did not come back after resume"
+    fi
+}
+
+read -r MODE DRIVER < <(lookup) || exit 1
+
+case "$1" in
+    check) exit 0 ;;
+    pre) pre "$MODE" "$DRIVER" ;;
+    post) post "$MODE" "$DRIVER" ;;
+    *) echo "usage: $0 check|pre|post" >&2; exit 2 ;;
+esac
+exit 0

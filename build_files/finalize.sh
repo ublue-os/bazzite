@@ -323,7 +323,9 @@ assign_chunk bazzite-network-config quarterly \
     /etc/bluetooth/main.conf \
     /etc/geoclue/conf.d/99-beacondb.conf \
     /usr/lib/systemd/system/force-wol.service \
-    /usr/lib/udev/rules.d/{50-intel-ax200-ax210-disable-d3cold-state,50-wifi-sleep}.rules \
+    /usr/lib/udev/rules.d/50-intel-ax200-ax210-disable-d3cold-state.rules \
+    /usr/lib/systemd/system/bazzite-wifi-sleep-workaround.service \
+    /usr/libexec/bazzite-wifi-sleep-workaround \
     /usr/libexec/force-wol
 
 assign_chunk bazzite-storage monthly \
