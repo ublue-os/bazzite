@@ -748,13 +748,13 @@ install-openrazer ACTION="":
         mkdir -p ~/.config/openrazer && \
         cp ~/.local/share/openrazer/razer.conf.example ~/.config/openrazer/razer.conf && \
         systemctl --user daemon-reload && \
-        systemctl enable --user --now openrazer-daemon
+        systemctl enable --user openrazer-daemon
         if ! grep -q "plugdev" /etc/group; then
             sudo bash -c 'grep "plugdev" /lib/group >> /etc/group'
         fi
         sudo usermod -a -G plugdev "$USER"
         echo "$OPENRAZER_CONFIGURATOR_APP is installed"
-        echo "Please re-login to apply needed changes."
+        echo "Please reboot to apply needed changes."
     }
     cleanup_layered_openrazer() {
         if layered_package openrazer-daemon; then
