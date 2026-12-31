@@ -29,6 +29,7 @@ rows:
           - com.heroicgameslauncher.hgl
           - io.itch.itch
           - io.github.Faugus.faugus-launcher
+          - app.irori.Irori
           - org.prismlauncher.PrismLauncher
           - io.mrarm.mcpelauncher
           - at.vintagestory.VintageStory
