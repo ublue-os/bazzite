@@ -1,0 +1,36 @@
+--- a/usr/bin/steamos-nested-desktop	2026-12-21 11:48:19.867323133 -0600
++++ b/usr/bin/steamos-nested-desktop	2026-12-21 14:40:37.030383517 -0600
+@@ -5,11 +5,30 @@
+ # Remove the performance overlay, it meddles with some tasks
+ unset LD_PRELOAD
+ 
++function nested_mounts()
++{
++    (set -o pipefail; findmnt -rn -o TARGET | awk -v d="$NEW_XDG_RUNTIME_DIR" '$0 == d || index($0, d "/") == 1' | sort -r) || {
++        echo "steamos-nested-desktop: can't list the mounts under $NEW_XDG_RUNTIME_DIR, not removing it" >&2
++        return 1
++    }
++}
++
+ function cleanup()
+ {
+-    # Flush fuse mounts beneath here
+-    umount --recursive $NEW_XDG_RUNTIME_DIR  || true
+-    rm -Rf $NEW_XDG_RUNTIME_DIR
++    # Flush fuse mounts beneath here. A user can't umount a FUSE mount, and
++    # the document portal mount (doc/) passes deletes through to the real
++    # files, so unmount with fusermount3 and never rm across a mount.
++    local mounts mnt
++    mounts=$(nested_mounts) || return 1
++    for mnt in $mounts; do
++        fusermount3 -u -z "$mnt" || true
++    done
++    mounts=$(nested_mounts) || return 1
++    if [ -n "$mounts" ]; then
++        echo "steamos-nested-desktop: $NEW_XDG_RUNTIME_DIR still has mounts, not removing it" >&2
++        return 1
++    fi
++    rm -Rf --one-file-system "$NEW_XDG_RUNTIME_DIR"
+ }
+ 
+ # Create a new XDG_RUNTIME_DIR
