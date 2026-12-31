@@ -41,10 +41,15 @@ sed -i \
 
 if [[ "${BASE_IMAGE_NAME}" == "kinoite" ]]; then
     sed -i \
-        's|Exec=.*|Exec=/usr/bin/return-to-gamemode|' \
+        's|^Exec=.*|Exec=/usr/bin/return-to-gamemode --confirm|' \
         /etc/skel/Desktop/Return.desktop
     printf "\n[session]\ndesktop = \"plasma.desktop\"\n" >> /usr/share/steamos-manager/platform.toml
 else
+    # Route the Logo Menu action through the same confirmation as the Plasma shortcut.
+    logomenu=/usr/share/gnome-shell/extensions/logomenu@aryan_k/extension.js
+    sed -i 's|exec steamosctl switch-to-game-mode|exec /usr/bin/return-to-gamemode --confirm|' "$logomenu"
+    grep -Fq 'exec /usr/bin/return-to-gamemode --confirm' "$logomenu"
+
     printf "\n[session]\ndesktop = \"gnome.desktop\"\n" >> /usr/share/steamos-manager/platform.toml
 fi
 
