@@ -105,8 +105,8 @@ toggle-bt-mic ACTION="":
 
 alias toggle-wol := wol
 
-# Manage wake-on-lan functionality. Options: status | enable | disable | force-enable
-wol ACTION="":
+# Manage wake-on-lan functionality. Options: status | enable | disable | force-enable, plus an optional interface name
+wol ACTION="" INTERFACE="":
     #!/usr/bin/bash
     source /usr/lib/ujust/ujust.sh
     CONFIG_FILE="/etc/udev/rules.d/81-wol.rules"
@@ -136,8 +136,9 @@ wol ACTION="":
     }
     OPTION="{{ ACTION }}"
     if [ "$OPTION" == "help" ]; then
-      echo "Usage: ujust wol <option>"
+      echo "Usage: ujust wol <option> [interface]"
       echo "  <option>: Specify the quick option to skip the prompt"
+      echo "  [interface]: The Ethernet interface to use, e.g. enp9s0 (asked for if more than one is up)"
       echo "  Use 'enable' to enable Wake-on-LAN"
       echo "  Use 'disable' to disable Wake-on-LAN"
       echo "  Use 'force-enable' to force-enable Wake-on-LAN (persists across reboots)"
@@ -146,41 +147,94 @@ wol ACTION="":
       get_status_token
       exit $?
     fi
-    INTERFACE=$(ip link show | awk '/state UP/ {print $2}' | tr -d ':' | grep -E '^(en|eth)')
-    if [[ -z "$INTERFACE" ]]; then
-      echo -e "${bold}No active Ethernet interface found.${normal}"
-      echo "Please ensure your Ethernet connection is enabled or connected."
-      echo "Exiting without making any changes."
-      exit 0
-    fi
     if [ -z "$OPTION" ]; then
       echo "Wake-on-LAN is currently: ${bold}$(get_current_status)${normal}"
       echo "Enable, Disable Wake-on-LAN, Force-Enable, or Exit without saving?"
       echo "Note: Force-Enable will make WOL persist across reboots"
       OPTION=$(ugum choose Enable Disable Force-Enable Exit)
     fi
+    INTERFACE="{{ INTERFACE }}"
+    case "${OPTION,,}" in
+      enable|disable)
+        ;;
+      force-enable)
+        if [[ -n "$INTERFACE" ]]; then
+          echo "force-enable applies to every active Ethernet interface; run it without an interface name."
+          exit 1
+        fi
+        ;;
+      *)
+        echo "No changes were made."
+        exit 0
+        ;;
+    esac
+    if [[ "${OPTION,,}" != "force-enable" ]]; then
+      if [[ -n "$INTERFACE" ]]; then
+        if [[ ! "$INTERFACE" =~ ^[A-Za-z0-9_.-]+$ || ! -e "/sys/class/net/$INTERFACE/ifindex" ]]; then
+          echo -e "${bold}No network interface named $INTERFACE.${normal}"
+          exit 1
+        fi
+      else
+        mapfile -t INTERFACES < <(ip -o link show | awk -F': ' '/state UP/ {print $2}' | cut -d@ -f1 | grep -E '^(en|eth)')
+        if [[ ${#INTERFACES[@]} -gt 1 ]]; then
+          if [[ ! -t 0 ]]; then
+            echo "More than one active Ethernet interface is up (${INTERFACES[*]}); pass one: ujust wol $OPTION <interface>"
+            exit 1
+          fi
+          echo "More than one active Ethernet interface found. Choose one:"
+          if ! INTERFACE=$(ugum choose "${INTERFACES[@]}") || [[ -z "$INTERFACE" ]]; then
+            echo "No interface chosen. No changes were made."
+            exit 0
+          fi
+        else
+          INTERFACE="${INTERFACES[0]:-}"
+        fi
+      fi
+      if [[ -z "$INTERFACE" ]]; then
+        echo -e "${bold}No active Ethernet interface found.${normal}"
+        echo "Please ensure your Ethernet connection is enabled or connected."
+        echo "Exiting without making any changes."
+        exit 0
+      fi
+    fi
     if [[ "${OPTION,,}" == "enable" ]]; then
       echo "You chose to enable Wake-on-LAN."
       echo "Requesting root privileges..."
-      sudo ethtool -s $INTERFACE wol g
-      if ! grep -q "$INTERFACE" "$CONFIG_FILE" 2>/dev/null; then
-        echo "Creating udev rule to make this setting persistent..."
-        echo "ACTION==\"add\", SUBSYSTEM==\"net\", NAME==\"$INTERFACE\", RUN+=\"/usr/bin/ethtool -s \$name wol g\"" | sudo tee "$CONFIG_FILE" > /dev/null
+      if ! sudo ethtool -s "$INTERFACE" wol g; then
+        echo "Wake-on-LAN could ${red}${bold}not${normal} be enabled on $INTERFACE."
+        exit 1
       fi
-      echo "Wake-on-LAN has been ${green}${bold}enabled${normal}."
+      if ! grep -qF "NAME==\"$INTERFACE\"" "$CONFIG_FILE" 2>/dev/null; then
+        echo "Creating udev rule to make this setting persistent..."
+        echo "ACTION==\"add\", SUBSYSTEM==\"net\", NAME==\"$INTERFACE\", RUN+=\"/usr/bin/ethtool -s \$name wol g\"" | sudo tee -a "$CONFIG_FILE" > /dev/null || {
+          echo "Could not write $CONFIG_FILE."
+          exit 1
+        }
+      fi
+      echo "Wake-on-LAN has been ${green}${bold}enabled${normal} on $INTERFACE."
     elif [[ "${OPTION,,}" == "disable" ]]; then
       echo "You chose to disable Wake-on-LAN."
       echo "Requesting root privileges..."
-      sudo ethtool -s $INTERFACE wol d
+      if ! sudo ethtool -s "$INTERFACE" wol d; then
+        echo "Wake-on-LAN could ${red}${bold}not${normal} be disabled on $INTERFACE."
+        exit 1
+      fi
       if [[ -f "$CONFIG_FILE" ]]; then
         echo "Removing udev rule to disable persistence..."
-        sudo rm -f "$CONFIG_FILE"
+        sudo sed -i "/NAME==\"${INTERFACE//./\\.}\"/d" "$CONFIG_FILE" || {
+          echo "Could not update $CONFIG_FILE."
+          exit 1
+        }
+        # Also drops a file left with only the broken multi-line rule older versions wrote.
+        if ! grep -q 'NAME=="[^"]*",' "$CONFIG_FILE"; then
+          sudo rm -f "$CONFIG_FILE"
+        fi
       fi
       if systemctl is-enabled force-wol.service &>/dev/null; then
         sudo systemctl disable force-wol.service
-        echo "Force-WOL service has been disabled."
+        echo "Force-WOL service has been disabled (it covered every interface)."
       fi
-      echo "Wake-on-LAN has been ${red}${bold}disabled${normal}."
+      echo "Wake-on-LAN has been ${red}${bold}disabled${normal} on $INTERFACE."
     elif [[ "${OPTION,,}" == "force-enable" ]]; then
       echo "You chose to force-enable wake on LAN."
       echo "Requesting root privileges..."
@@ -191,8 +245,6 @@ wol ACTION="":
       sudo systemctl daemon-reload
       sudo systemctl enable --now force-wol.service
       echo "Wake on LAN force-enabled: ${green}${bold}force-wol.service${normal}"
-    else
-      echo "No changes were made."
     fi
 
 # enable or disable a fix for 7th and 8th generation Intel chips not being able to sleep
