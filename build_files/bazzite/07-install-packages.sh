@@ -28,7 +28,7 @@ dnf5 -y install \
     greenboot \
     greenboot-default-health-checks \
     ublue-os-selinux-workarounds \
-    bazzite-updater \
+    teal-updater \
     ScopeBuddy \
     twitter-twemoji-fonts \
     google-noto-sans-cjk-fonts \
@@ -177,3 +177,8 @@ sed -i~ -E \
 sed -i \
     's/ --xdg-runtime=\\"${XDG_RUNTIME_DIR}\\"//g' \
     /usr/bin/btrfs-assistant-launcher
+
+# Symlink bazzite-updater to teal-updater for everyone that added it to steam before the name change
+ln -s \
+    /usr/bin/teal-updater \
+    /usr/bin/bazzite-updater
