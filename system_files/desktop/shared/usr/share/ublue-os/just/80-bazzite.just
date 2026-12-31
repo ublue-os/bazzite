@@ -74,14 +74,14 @@ ssh ACTION="":
     case "$OPTION" in
       "Enable SSH"|enable)
         echo "Enabling SSH on boot..."
-        sudo systemctl enable --now sshd
+        sudo systemctl enable --now sshd || exit $?
         echo -e "SSH is now ${green}Enabled${normal}. You can SSH using:"
         echo -e "${bold}${USER}@${IP_ADDRESS}${normal}"
         echo " "
         ;;
       "Disable SSH"|disable)
         echo "Disabling SSH on boot..."
-        sudo systemctl disable --now sshd
+        sudo systemctl disable --now sshd || exit $?
         echo -e "SSH is now ${yellow}Disabled${normal}."
         echo " "
         ;;
